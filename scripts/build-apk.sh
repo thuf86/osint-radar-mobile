@@ -2,6 +2,7 @@
 # Gera o APK de release assinado, sem conta Expo. Requer JDK 17+ e Android SDK (ANDROID_HOME).
 #   bash scripts/build-apk.sh          → release assinado
 #   bash scripts/build-apk.sh debug    → APK de depuração (precisa do Metro rodando)
+#   ABIS=arm64-v8a bash scripts/build-apk.sh → só ARM64
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -35,13 +36,15 @@ npm ci --include=dev --no-audit --no-fund
 npm run typecheck
 npm test
 CI=1 npx expo prebuild --platform android --clean --no-install
-(cd android && NODE_ENV=production ./gradlew "$task" --no-daemon -PreactNativeArchitectures="${ABIS:-arm64-v8a,armeabi-v7a}")
+(cd android && NODE_ENV=production ./gradlew ":app:$task" --no-daemon -PreactNativeArchitectures="${ABIS:-arm64-v8a,armeabi-v7a,x86_64}")
 
 mkdir -p build
-out="build/osint-radar-mobile-$(node -p "require('./app.json').expo.version")-$variant.apk"
-cp "android/app/build/outputs/apk/$variant/app-$variant.apk" "$out"
-if [[ "$variant" == release ]]; then
-  signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f 2>/dev/null | sort | tail -1)"
-  if [[ -n "$signer" ]]; then "$signer" verify --verbose "$out"; fi
-fi
-echo "APK: $PWD/$out"
+version="$(node -p "require('./app.json').expo.version")"
+signer="$(find "$ANDROID_HOME/build-tools" -name apksigner -type f 2>/dev/null | sort | tail -1)"
+for apk in android/app/build/outputs/apk/"$variant"/*.apk; do
+  abi="$(basename "$apk" | sed -E "s/^app-(.*)-$variant.*\.apk$/\1/")"
+  out="build/OSINT-Radar-Mobile-v$version-$abi$([[ "$variant" == release ]] || echo "-$variant").apk"
+  cp "$apk" "$out"
+  if [[ "$variant" == release && -n "$signer" ]]; then "$signer" verify --verbose "$out"; fi
+  echo "APK: $PWD/$out"
+done

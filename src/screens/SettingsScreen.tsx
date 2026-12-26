@@ -208,7 +208,7 @@ function ProviderForm({ provider, busy, setBusy }: { provider: Provider; busy: b
       <Button variant="secondary" label={t.settings.test} disabled={!hasKey || busy} loading={busy} onPress={() => void run(async () => { await testProvider(provider); return t.settings.testOk; })} />
       {message ? <Txt tone={message.tone} accessibilityLiveRegion="polite">{message.text}</Txt> : <Txt tone="muted" size="caption">{hasKey ? t.settings.untestedNote : t.settings.missingKey}</Txt>}
       {provider === 'search' ? null : (
-        <View className="flex-row flex-wrap">
+        <View className="-ml-5 flex-row flex-wrap">
           <Button variant="ghost" label={t.settings.getKey} onPress={() => openUrl(links[provider])} />
           {hasKey ? <Button variant="ghost" label={t.settings.removeKey} disabled={busy} onPress={() => void run(async () => { await secure.remove(keyFor[provider]); forget(provider); return t.settings.keyRemoved; })} /> : null}
         </View>

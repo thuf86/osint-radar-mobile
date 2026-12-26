@@ -1,7 +1,7 @@
 # Build Android assinado no Windows PowerShell 5.1 e PowerShell 7.
 # Requer Node.js 22+, JDK 17/21 e Android SDK (Android Studio).
 [CmdletBinding()]
-param([ValidateSet('arm64-v8a','arm64-v8a,armeabi-v7a','x86_64')][string]$Architectures='arm64-v8a,armeabi-v7a')
+param([ValidateSet('arm64-v8a','arm64-v8a,armeabi-v7a','arm64-v8a,armeabi-v7a,x86_64','x86_64')][string]$Architectures='arm64-v8a,armeabi-v7a,x86_64')
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 function Run([string]$Exe,[string[]]$Arguments) {
@@ -72,15 +72,18 @@ try{
   Run 'npx.cmd' @('expo','prebuild','--platform','android','--clean','--no-install')
   Write-Host '4/5 Compilando APK release...' -ForegroundColor Cyan
   Push-Location android
-  try{Run '.\gradlew.bat' @('assembleRelease','--no-daemon',"-PreactNativeArchitectures=$Architectures")}finally{Pop-Location}
+  try{Run '.\gradlew.bat' @(':app:assembleRelease','--no-daemon',"-PreactNativeArchitectures=$Architectures")}finally{Pop-Location}
   Write-Host '5/5 Validando e copiando APK...' -ForegroundColor Cyan
   $version=(Get-Content app.json -Raw | ConvertFrom-Json).expo.version
   New-Item -ItemType Directory -Path build -Force | Out-Null
-  $out=Join-Path (Get-Location) "build\osint-radar-mobile-$version-release.apk"
-  Copy-Item 'android\app\build\outputs\apk\release\app-release.apk' $out -Force
   $signer=Get-ChildItem (Join-Path $env:ANDROID_HOME 'build-tools') -Recurse -Filter 'apksigner.bat' | Sort-Object FullName -Descending | Select-Object -First 1
-  if($signer){Run $signer.FullName @('verify','--verbose',$out)}
-  Write-Host "APK: $out" -ForegroundColor Green
+  foreach($apk in (Get-ChildItem 'android\app\build\outputs\apk\release' -Filter '*.apk')){
+    $abi=$apk.Name -replace '^app-(.*)-release\.apk$','$1'
+    $out=Join-Path (Get-Location) "build\OSINT-Radar-Mobile-v$version-$abi.apk"
+    Copy-Item $apk.FullName $out -Force
+    if($signer){Run $signer.FullName @('verify','--verbose',$out)}
+    Write-Host "APK: $out" -ForegroundColor Green
+  }
   Write-Host 'Copie para o celular, permita instalacao da fonte e abra. Nenhuma API e obrigatoria.'
 }finally{
   Remove-Item Env:OSINT_KEYSTORE_PASSWORD,Env:OSINT_KEYSTORE_FILE,Env:OSINT_KEY_ALIAS -ErrorAction SilentlyContinue

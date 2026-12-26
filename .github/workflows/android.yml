@@ -1,0 +1,95 @@
+name: Android
+on:
+  push: { branches: [main] }
+  workflow_dispatch:
+permissions: { contents: read }
+concurrency: { group: android, cancel-in-progress: true }
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 17 }
+      - uses: gradle/actions/setup-gradle@v4
+        with: { cache-read-only: false }
+      - name: Dependências
+        run: npm ci --include=dev --no-fund
+      - name: Vulnerabilidades conhecidas
+        run: npm audit
+      - name: Tipos
+        run: npm run typecheck
+      - name: Testes
+        run: npm test
+      - name: Versões compatíveis com o SDK do Expo
+        run: npx expo install --check
+      - name: Expo Doctor
+        run: npm run doctor
+        continue-on-error: true
+      - name: Projeto Android
+        run: CI=1 npx expo prebuild --platform android --clean --no-install
+      - name: SDK, NDK e CMake
+        run: |
+          m="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$m" --licenses > /dev/null || true
+          "$m" "platforms;android-36" "build-tools;36.0.0" "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null
+      # Sem OSINT_KEYSTORE_FILE o APK sai sem assinatura: a chave nunca passa pelo GitHub.
+      - name: APK de release, sem assinatura
+        working-directory: android
+        env: { NODE_ENV: production }
+        run: >
+          ./gradlew :app:assembleRelease --stacktrace
+          -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+          "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
+      - name: Reunir APKs e ferramentas de assinatura
+        run: |
+          mkdir -p saida/ferramentas
+          cp android/app/build/outputs/apk/release/*.apk saida/
+          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" "$ANDROID_HOME/build-tools/36.0.0/"{zipalign,aapt2} saida/ferramentas/
+          cp android/app/build/intermediates/merged_manifests/release/processReleaseManifest/*/AndroidManifest.xml saida/ferramentas/ 2>/dev/null || find android/app/build/intermediates/merged_manifest* -name AndroidManifest.xml | head -1 | xargs -I{} cp {} saida/ferramentas/
+          (cd saida && sha256sum *.apk | tee SHA256.txt && ls -la)
+      - uses: actions/upload-artifact@v4
+        with: { name: apk, path: saida, if-no-files-found: error, compression-level: 0 }
+
+  emulador:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Imagem sem Google Play: prova que o app não depende dele. As outras só conferem abertura e fluxo básico.
+          - { api: 34, target: default, mode: full }
+          - { api: 26, target: default, mode: smoke }
+          - { api: 36, target: google_apis_ps16k, mode: smoke }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { name: apk, path: saida }
+      - name: Assinar só para o teste
+        run: |
+          keytool -genkeypair -noprompt -keystore teste.jks -storepass teste123 -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=Teste
+          java -jar saida/ferramentas/apksigner.jar sign --ks teste.jks --ks-pass pass:teste123 --out teste.apk saida/app-x86_64-release-unsigned.apk
+          pip install --quiet pillow && sudo apt-get install -y -qq poppler-utils > /dev/null
+      - name: Aceleração
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+          script: python3 tests/e2e/run.py teste.apk ${{ matrix.mode }} resultado
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: "emulador-api${{ matrix.api }}", path: resultado, if-no-files-found: warn }

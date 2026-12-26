@@ -9,3 +9,8 @@ credentials/
 *.jks
 .env*
 !.env.example
+__pycache__/
+*.apk
+*.aab
+saida/
+resultado/
