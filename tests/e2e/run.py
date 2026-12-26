@@ -26,12 +26,40 @@ def adb(*args, timeout=60, check=False, binary=False):
 sh = lambda cmd, **k: adb('shell', cmd, **k)
 
 
+def box(n):
+    return tuple(map(int, re.findall(r'-?\d+', n.get('bounds') or '[0,0][0,0]')))
+
+
+def walk(n, area, found):
+    """Guarda em cada nó a área da lista rolável em que ele está: fora dela, o item existe mas está escondido."""
+    if n.tag == 'node':
+        n.set('area', ','.join(map(str, area)) if area else '')
+        found.append(n)
+        if n.get('class') in ('android.widget.ScrollView', 'androidx.recyclerview.widget.RecyclerView'):
+            area = box(n)
+    for child in n:
+        walk(child, area, found)
+
+
+def hidden(n):
+    """0 se dá para tocar no centro do item; 1 se ele está abaixo da área visível; -1 se está acima."""
+    x1, y1, x2, y2 = box(n)
+    w, h = size()
+    top, bottom = (int(n.get('area').split(',')[1]), int(n.get('area').split(',')[3])) if n.get('area') else (0, h)
+    if y2 - y1 < 8 or x2 <= x1:
+        return -1 if y2 <= top + 8 else 1
+    y = (y1 + y2) // 2
+    return 1 if y > bottom - 12 else -1 if y < top + 12 else 0
+
+
 def nodes():
     for _ in range(4):
         sh('rm -f /sdcard/ui.xml; uiautomator dump /sdcard/ui.xml')
         raw = adb('exec-out', 'cat /sdcard/ui.xml')
         if '<hierarchy' in raw:
-            return list(ET.fromstring(raw[raw.index('<?xml'):] if '<?xml' in raw else raw).iter('node'))
+            found = []
+            walk(ET.fromstring(raw[raw.index('<?xml'):] if '<?xml' in raw else raw), None, found)
+            return found
         time.sleep(1)
     return []
 
@@ -45,7 +73,7 @@ def match(pattern, **attrs):
 
 
 def center(n):
-    x1, y1, x2, y2 = map(int, re.findall(r'\d+', n.get('bounds')))
+    x1, y1, x2, y2 = box(n)
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
@@ -60,24 +88,34 @@ def swipe(down=True, frac=0.4):
     time.sleep(0.8)
 
 
-def wait(pattern, timeout=20, scroll=False, **attrs):
+def missing(pattern):
+    shot('falha')
+    raise AssertionError(f'não apareceu: {pattern!r}. Na tela: {[label(n) for n in nodes() if label(n)][:40]}')
+
+
+def wait(pattern, timeout=20, **attrs):
+    """Espera o item existir na tela, mesmo que ainda precise rolar para vê-lo."""
     end = time.time() + timeout
-    while True:
-        found = match(pattern, **attrs)
-        if found:
-            return found
+    while not (found := match(pattern, **attrs)):
         if time.time() > end:
-            shot('falha')
-            raise AssertionError(f'não apareceu: {pattern!r}. Na tela: {[label(n) for n in nodes() if label(n)][:40]}')
-        if scroll:
-            swipe(scroll != 'up')
-        else:
-            time.sleep(0.7)
+            missing(pattern)
+        time.sleep(0.7)
+    return found
+
+
+def bring(pattern, index=0, timeout=20, **attrs):
+    """Espera o item e rola a página até ele poder ser tocado."""
+    for _ in range(25):
+        n = wait(pattern, timeout, **attrs)[index]
+        side = hidden(n)
+        if not side:
+            return n
+        swipe(side > 0, 0.25)
+    missing(pattern)
 
 
 def tap(pattern, index=0, **k):
-    n = wait(pattern, **k)[index]
-    x, y = center(n)
+    x, y = center(bring(pattern, index, **k))
     sh(f'input tap {x} {y}')
     time.sleep(1)
 
@@ -193,8 +231,8 @@ def _():
 
 @step('Aceite dos termos e painel', full=False)
 def _():
-    tap('^Segurança$', scroll=True, timeout=40)
-    tap('^Li e aceito', scroll=True, timeout=40)
+    tap('^Segurança$')
+    tap('^Li e aceito')
     tap('^Continuar$')
     wait('Modo independente')
     shot('painel')
@@ -340,7 +378,7 @@ def _():
 
 def open_api(name):
     home_tab('Ajustes')
-    tap(f'^{name}(\\.|$)', scroll='up', timeout=25)
+    tap(f'^{name}(\\.|$)')
 
 
 @step('Chave de API: gravação cifrada, fora do log')
@@ -385,14 +423,14 @@ def _():
 @step('Fontes técnicas: queda para o catálogo local')
 def _():
     home_tab('Painel')
-    tap('^NIST$', scroll=True, timeout=40)
+    tap('^NIST$')
     wait('Origem: catálogo do app', timeout=40)
     return 'origem informada na tela'
 
 
 def toggle(name):
     home_tab('Ajustes')
-    n = wait(f'^{name}$', scroll=True, timeout=40, checkable='true')[0]
+    n = bring(f'^{name}$', checkable='true')
     x, y = center(n)
     sh(f'input tap {x} {y}')
     time.sleep(1.5)
@@ -496,7 +534,7 @@ def _():
 @step('Temas claro e escuro')
 def _():
     home_tab('Ajustes')
-    tap('^Claro$', scroll=True, timeout=40)
+    tap('^Claro$')
     shot('tema-claro')
     tap('^Escuro$')
 
@@ -504,7 +542,7 @@ def _():
 @step('Apagar histórico e chaves')
 def _():
     home_tab('Ajustes')
-    tap('^Apagar histórico e chaves$', scroll=True, timeout=40)
+    tap('^Apagar histórico e chaves$')
     tap('^Apagar histórico e chaves$', index=-1)
     wait('^Dados apagados$')
     if ROOT:
