@@ -5,12 +5,43 @@ on:
     inputs: { tag: { type: string, required: true } }
   push:
     branches: [main]
-    paths: ['tests/e2e/**', '.github/workflows/emulador.yml']
+    paths: ['tests/e2e/**', 'scripts/merge-universal.py', '.github/workflows/emulador.yml']
 permissions: { contents: write }
 env: { GH_TOKEN: "${{ github.token }}" }
 
 jobs:
+  universal:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    outputs: { tag: "${{ steps.apks.outputs.tag }}" }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar os APKs por arquitetura
+        id: apks
+        run: |
+          tag="${{ inputs.tag }}"
+          for t in $([ -n "$tag" ] && echo "$tag" || gh release list --limit 30 --json tagName --jq '.[].tagName|select(startswith("ci-"))'); do
+            rm -rf saida
+            gh release download "$t" --dir saida --pattern "app-arm64-v8a-*" --pattern "app-armeabi-v7a-*" --pattern "app-x86_64-*" || continue
+            [ "$(ls saida | wc -l)" = 3 ] && echo "tag=$t" >> "$GITHUB_OUTPUT" && exit 0
+          done
+          echo "nenhuma compilação completa encontrada"; exit 1
+      - name: APK universal e ferramentas de assinatura
+        run: |
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          [ -d "$bt" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" > /dev/null
+          cd saida
+          python3 ../scripts/merge-universal.py junto.apk app-arm64-v8a-release-unsigned.apk app-armeabi-v7a-release-unsigned.apk app-x86_64-release-unsigned.apk
+          "$bt/zipalign" -P 16 -f 4 junto.apk app-universal-release-unsigned.apk && rm junto.apk
+          for a in *.apk; do "$bt/zipalign" -c -P 16 4 "$a" && echo "$a alinhado"; done
+          cp "$bt/lib/apksigner.jar" "$bt/zipalign" "$bt/aapt2" .
+          zip -q ferramentas.zip apksigner.jar zipalign aapt2
+          sha256sum *.apk | tee SHA256.txt; ls -la
+          gh release upload "${{ steps.apks.outputs.tag }}" --clobber app-universal-release-unsigned.apk ferramentas.zip SHA256.txt
+
   emulador:
+    needs: universal
+    env: { TAG: "${{ needs.universal.outputs.tag }}" }
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
@@ -25,10 +56,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Baixar o APK universal
         run: |
-          tag="${{ inputs.tag }}"
-          for t in $([ -n "$tag" ] && echo "$tag" || gh release list --limit 30 --json tagName --jq '.[].tagName|select(startswith("ci-"))'); do
-            gh release download "$t" --dir saida --pattern app-universal-release-unsigned.apk --pattern ferramentas.zip && echo "TAG=$t" >> "$GITHUB_ENV" && break
-          done
+          gh release download "$TAG" --dir saida --pattern app-universal-release-unsigned.apk --pattern ferramentas.zip
           unzip -q saida/ferramentas.zip -d saida/ferramentas
       - name: Assinar só para o teste
         run: |

@@ -2,7 +2,7 @@ name: Android
 on:
   push:
     branches: [main]
-    paths-ignore: ['tests/e2e/**', '.github/workflows/emulador.yml', '**.md', 'docs/**']
+    paths-ignore: ['tests/e2e/**', 'scripts/merge-universal.py', '.github/workflows/emulador.yml', '**.md', 'docs/**']
   workflow_dispatch:
 permissions: { contents: write }
 concurrency: { group: android, cancel-in-progress: true }
@@ -75,27 +75,7 @@ jobs:
           df -h /
           gh release upload "$TAG" --clobber android/app/build/outputs/apk/release/app-${{ matrix.abi }}-release-unsigned.apk
 
-  universal:
-    needs: build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-      - run: gh release download "$TAG" --dir saida --pattern "*-unsigned.apk"
-      - name: APK universal e ferramentas de assinatura
-        run: |
-          bt="$ANDROID_HOME/build-tools/36.0.0"
-          [ -d "$bt" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" > /dev/null
-          cd saida
-          python3 ../scripts/merge-universal.py junto.apk app-arm64-v8a-release-unsigned.apk app-armeabi-v7a-release-unsigned.apk app-x86_64-release-unsigned.apk
-          "$bt/zipalign" -P 16 -f 4 junto.apk app-universal-release-unsigned.apk && rm junto.apk
-          for a in *.apk; do "$bt/zipalign" -c -P 16 4 "$a" && echo "$a alinhado"; done
-          cp "$bt/lib/apksigner.jar" "$bt/zipalign" "$bt/aapt2" .
-          zip -q ferramentas.zip apksigner.jar zipalign aapt2
-          sha256sum *.apk | tee SHA256.txt; ls -la
-          gh release upload "$TAG" --clobber app-universal-release-unsigned.apk ferramentas.zip SHA256.txt
-
   emulador:
-    needs: universal
+    needs: [verificar, build]
     uses: ./.github/workflows/emulador.yml
     with: { tag: "ci-${{ github.run_id }}" }
