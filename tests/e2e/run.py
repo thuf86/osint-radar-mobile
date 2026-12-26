@@ -125,6 +125,9 @@ def bring(pattern, index=0, timeout=4, **attrs):
             continue
         else:
             side = 1 if turn < 18 else -1
+        if turn == 12:
+            shot('rolagem')
+            print('rolagem', pattern, [(label(n), box(n)) for n in nodes() if label(n)][-14:], flush=True)
         # Devagar, para a lista parar onde o dedo parou em vez de seguir no embalo.
         swipe(side > 0, 0.22, 1100)
     missing(pattern)
