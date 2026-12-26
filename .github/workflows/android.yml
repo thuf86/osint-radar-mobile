@@ -6,30 +6,40 @@ permissions: { contents: read }
 concurrency: { group: android, cancel-in-progress: true }
 
 jobs:
+  verificar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci --include=dev --no-fund
+      - run: npm audit
+      - run: npm run typecheck
+      - run: npm test
+      - run: npx expo install --check
+      - run: npm run doctor
+
+  # Uma máquina por arquitetura: as três juntas não cabem no disco de uma só.
   build:
     runs-on: ubuntu-latest
     timeout-minutes: 90
+    strategy:
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
     steps:
+      - name: Liberar espaço
+        run: |
+          sudo rm -rf /usr/share/dotnet /opt/ghc /usr/local/.ghcup /usr/share/swift /opt/hostedtoolcache/CodeQL /usr/local/share/powershell /usr/local/share/chromium
+          for n in "$ANDROID_HOME"/ndk/*; do [ "$(basename "$n")" = 27.1.12297006 ] || sudo rm -rf "$n"; done
+          df -h /
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 17 }
       - uses: gradle/actions/setup-gradle@v4
-        with: { cache-read-only: false }
-      - name: Dependências
-        run: npm ci --include=dev --no-fund
-      - name: Vulnerabilidades conhecidas
-        run: npm audit
-      - name: Tipos
-        run: npm run typecheck
-      - name: Testes
-        run: npm test
-      - name: Versões compatíveis com o SDK do Expo
-        run: npx expo install --check
-      - name: Expo Doctor
-        run: npm run doctor
-        continue-on-error: true
+      - run: npm ci --include=dev --no-fund
       - name: Projeto Android
         run: CI=1 npx expo prebuild --platform android --clean --no-install
       - name: SDK, NDK e CMake
@@ -43,20 +53,40 @@ jobs:
         env: { NODE_ENV: production }
         run: >
           ./gradlew :app:assembleRelease --stacktrace
-          -PreactNativeArchitectures=arm64-v8a,armeabi-v7a,x86_64
+          -PreactNativeArchitectures=${{ matrix.abi }}
           "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
-      - name: Reunir APKs e ferramentas de assinatura
+      - name: Reunir
+        if: always()
         run: |
-          mkdir -p saida/ferramentas
-          cp android/app/build/outputs/apk/release/*.apk saida/
-          cp "$ANDROID_HOME/build-tools/36.0.0/lib/apksigner.jar" "$ANDROID_HOME/build-tools/36.0.0/"{zipalign,aapt2} saida/ferramentas/
-          cp android/app/build/intermediates/merged_manifests/release/processReleaseManifest/*/AndroidManifest.xml saida/ferramentas/ 2>/dev/null || find android/app/build/intermediates/merged_manifest* -name AndroidManifest.xml | head -1 | xargs -I{} cp {} saida/ferramentas/
-          (cd saida && sha256sum *.apk | tee SHA256.txt && ls -la)
+          df -h /
+          mkdir -p saida
+          cp android/app/build/outputs/apk/release/app-${{ matrix.abi }}-release-unsigned.apk saida/
+      - uses: actions/upload-artifact@v4
+        with: { name: "abi-${{ matrix.abi }}", path: saida, if-no-files-found: error, compression-level: 0 }
+
+  universal:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with: { pattern: "abi-*", merge-multiple: true, path: saida }
+      - name: APK universal e ferramentas de assinatura
+        run: |
+          bt="$ANDROID_HOME/build-tools/36.0.0"
+          [ -d "$bt" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" > /dev/null
+          cd saida
+          python3 ../scripts/merge-universal.py junto.apk app-arm64-v8a-release-unsigned.apk app-armeabi-v7a-release-unsigned.apk app-x86_64-release-unsigned.apk
+          "$bt/zipalign" -P 16 -f 4 junto.apk app-universal-release-unsigned.apk && rm junto.apk
+          for a in *.apk; do "$bt/zipalign" -c -P 16 4 "$a" && echo "$a alinhado"; done
+          mkdir ferramentas && cp "$bt/lib/apksigner.jar" "$bt/zipalign" "$bt/aapt2" ferramentas/
+          sha256sum *.apk | tee SHA256.txt; ls -la
       - uses: actions/upload-artifact@v4
         with: { name: apk, path: saida, if-no-files-found: error, compression-level: 0 }
 
   emulador:
-    needs: build
+    needs: universal
     runs-on: ubuntu-latest
     timeout-minutes: 50
     strategy:
@@ -74,7 +104,7 @@ jobs:
       - name: Assinar só para o teste
         run: |
           keytool -genkeypair -noprompt -keystore teste.jks -storepass teste123 -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=Teste
-          java -jar saida/ferramentas/apksigner.jar sign --ks teste.jks --ks-pass pass:teste123 --out teste.apk saida/app-x86_64-release-unsigned.apk
+          java -jar saida/ferramentas/apksigner.jar sign --ks teste.jks --ks-pass pass:teste123 --out teste.apk saida/app-universal-release-unsigned.apk
           pip install --quiet pillow && sudo apt-get install -y -qq poppler-utils > /dev/null
       - name: Aceleração
         run: |
