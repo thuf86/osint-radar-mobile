@@ -4,7 +4,7 @@ import { Platform } from 'react-native';
 /** Pastas de cache onde o Expo deixa a foto escolhida, a versão reduzida e os PDFs exportados. */
 const FOLDERS = ['ImagePicker', 'ImageManipulator', 'Print'];
 
-/** Roda ao abrir o app e ao apagar o histórico, para nenhum dado de consulta sobreviver à sessão. */
+/** Roda ao abrir o app e ao apagar o histórico, para nenhuma imagem ou PDF sobreviver à sessão. */
 export function clearTempFiles(): void {
   if (Platform.OS === 'web') return;
   for (const name of FOLDERS) {

@@ -1,4 +1,4 @@
-import type { LucideIcon } from 'lucide-react-native';
+import type { LucideIcon } from '@/components/icons';
 import { ActivityIndicator, Pressable } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Txt, type Tone } from './Txt';

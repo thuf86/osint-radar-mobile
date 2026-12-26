@@ -6,24 +6,23 @@ export type Kind = 'phone' | 'username' | 'image';
 export type ApiState = 'operational' | 'degraded' | 'untested' | 'not_configured';
 
 export interface Source { title: string; url: string; domain: string }
-export type StepName = 'metadata' | 'platforms' | 'web_search' | 'vision' | 'reverse_image' | 'description' | 'synthesis';
+export type StepName = 'metadata' | 'platforms' | 'vision' | 'synthesis';
 export type StepStatus = 'ok' | 'failed' | 'not_configured' | 'skipped';
-export interface Step { name: StepName; status: StepStatus; reason?: string }
+export type StepReason =
+  | 'MANUAL_LINKS' | 'LOCAL_OCR' | 'CLOUD_OCR' | 'LOCAL_OCR_FAILED' | 'CLOUD_OCR_FAILED' | 'CLOUD_FALLBACK_LOCAL' | 'AI_FALLBACK' | 'AI_QUOTA';
+export interface Step { name: StepName; status: StepStatus; reason?: StepReason }
 
 export interface PhoneData {
   e164: string; international: string; national: string; valid: boolean; countryCode?: string; countryName?: string;
-  callingCode: string; region?: string; originalCarrier?: string;
+  callingCode: string;
   lineType: 'mobile' | 'fixed' | 'fixed_or_mobile' | 'voip' | 'toll_free' | 'premium' | 'other' | 'unknown';
 }
-export type Presence = 'found' | 'not_found' | 'unavailable' | 'not_configured';
-export interface UsernameData { username: string; platforms: { id: string; name: string; status: Presence; profileUrl?: string }[] }
-export interface ImageData {
-  description?: string; extractedText: string; containsPeople: boolean | null; pages: Source[]; similarImages: string[];
-}
+export interface UsernameData { username: string; platforms: { id: string; name: string; status: 'manual'; profileUrl?: string }[] }
+export interface ImageData { extractedText: string }
 
 interface Base<K extends Kind, D> {
-  id: string; kind: K; createdAt: string; purpose?:Purpose; data: D;
-  report: { markdown: string; generatedBy: 'gemini' | 'rules' };
-  sources: Source[]; searchSuggestionsHtml?: string; steps: Step[];
+  id: string; kind: K; createdAt: string; purpose?: Purpose; data: D;
+  report: { markdown: string; generatedBy: 'gemini' | 'rules'; model?: string };
+  sources: Source[]; steps: Step[];
 }
 export type AnalysisResult = Base<'phone', PhoneData> | Base<'username', UsernameData> | Base<'image', ImageData>;

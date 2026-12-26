@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import { useT } from '@/i18n';
 import { PURPOSES, type Depth, type Kind, type Purpose } from '@/services/types';
+import { useStatus } from '@/hooks/queries';
 import { useSettings } from '@/store/settings';
 import { Checkbox } from './Checkbox';
 import { Button } from './Button';
@@ -16,7 +17,7 @@ interface Props {
   note: string;
   busy: boolean;
   disabled?: boolean;
-  onSubmit: (options: { purpose: Purpose; depth: Depth; ai:boolean }) => void;
+  onSubmit: (options: { purpose: Purpose; depth: Depth; ai: boolean }) => void;
   children: ReactNode;
 }
 
@@ -24,8 +25,8 @@ interface Props {
 export function AnalysisForm({ kind, submitLabel, note, busy, disabled, onSubmit, children }: Props) {
   const t = useT();
   const [purpose, setPurpose] = useState<Purpose>(useSettings.getState().purpose ?? 'RESEARCH');
-  const pt=useSettings(s=>s.lang==='pt');
-  const [ai,setAi]=useState(false);
+  const [ai, setAi] = useState(false);
+  const aiReady = useStatus().data?.apis.gemini.state !== 'not_configured';
   const [depth, setDepth] = useState<Depth>('fast');
 
   if (busy) {
@@ -43,11 +44,11 @@ export function AnalysisForm({ kind, submitLabel, note, busy, disabled, onSubmit
     <Screen
       back
       title={t.kinds[kind].title}
-      footer={<Button label={submitLabel} disabled={disabled} onPress={() => onSubmit({ purpose, depth, ai })} />}
+      footer={<Button label={submitLabel} disabled={disabled} onPress={() => onSubmit({ purpose, depth, ai: ai && aiReady })} />}
     >
       {children}
-      <Checkbox label={pt?'Usar Gemini para notas técnicas (sem enviar identificadores)':'Use Gemini for technical notes (no identifiers sent)'} checked={ai} onChange={setAi} />
-      {ai ? <Choice label={t.options.depth} value={depth} onChange={setDepth} options={[{ value: 'fast', label: t.options.fast }, { value: 'deep', label: t.options.deep }]} /> : null}
+      <Checkbox label={t.options.ai} hint={aiReady ? undefined : t.options.aiMissing} disabled={!aiReady} checked={ai && aiReady} onChange={setAi} />
+      {ai && aiReady ? <Choice label={t.options.depth} value={depth} onChange={setDepth} options={[{ value: 'fast', label: t.options.fast }, { value: 'deep', label: t.options.deep }]} /> : null}
       <Choice label={t.options.purpose} value={purpose} onChange={setPurpose} options={PURPOSES.map((p) => ({ value: p, label: t.purpose[p] }))} />
       <Txt size="caption" tone="muted">{note}</Txt>
     </Screen>

@@ -33,7 +33,10 @@
         "android.permission.READ_PHONE_STATE",
         "android.permission.ACCESS_FINE_LOCATION",
         "android.permission.ACCESS_COARSE_LOCATION",
-        "android.permission.READ_SMS"
+        "android.permission.READ_SMS",
+        "android.permission.READ_MEDIA_IMAGES",
+        "android.permission.READ_MEDIA_VISUAL_USER_SELECTED",
+        "android.permission.VIBRATE"
       ]
     },
     "web": {
@@ -41,7 +44,12 @@
       "output": "single"
     },
     "plugins": [
-      "expo-router",
+      [
+        "expo-router",
+        {
+          "sitemap": false
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -53,7 +61,7 @@
       [
         "expo-secure-store",
         {
-          "configureAndroidBackup": true,
+          "configureAndroidBackup": false,
           "faceIDPermission": "Desbloquear o OSINT Radar"
         }
       ],
@@ -74,6 +82,8 @@
       "expo-font",
       "expo-sharing",
       "./plugins/with-network-security",
+      "./plugins/with-privacy",
+      "./plugins/with-abi-splits",
       "./plugins/with-release-signing",
       [
         "expo-sqlite",

@@ -1,4 +1,4 @@
-// Pin a bundled Latin-script OCR model and fix file:// URIs from Expo ImageManipulator.
+// Usa o modelo latino incluído no APK (o pacote original baixa pelo Google Play), aceita file:// e libera a memória do leitor.
 const fs=require('node:fs'),path=require('node:path');
 const dir=path.join(__dirname,'../node_modules/expo-text-extractor/android');
 function replace(file,old,newValue){
@@ -9,4 +9,5 @@ function replace(file,old,newValue){
 }
 replace('build.gradle',"com.google.android.gms:play-services-mlkit-text-recognition:19.0.1","com.google.mlkit:text-recognition:16.0.1");
 replace('src/main/java/expo/modules/textextractor/ExpoTextExtractorModule.kt','uriString.startsWith("content://")','uriString.startsWith("content://") || uriString.startsWith("file://")');
+replace('src/main/java/expo/modules/textextractor/ExpoTextExtractorModule.kt','promise.reject(CodedException("err", error))\n          }','promise.reject(CodedException("err", error))\n          }\n          .addOnCompleteListener { recognizer.close() }');
 console.log('OCR: modelo incluído no APK e suporte a URI file://.');

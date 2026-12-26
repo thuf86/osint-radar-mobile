@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
-import { Trash2 } from 'lucide-react-native';
 import { useState } from 'react';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { EmptyState } from '@/components/EmptyState';
 import { HistoryRow } from '@/components/HistoryRow';
+import { Trash2 } from '@/components/icons';
 import { Rows } from '@/components/Row';
 import { Screen } from '@/components/Screen';
 import { Txt } from '@/components/Txt';
@@ -15,16 +15,24 @@ import { toast } from '@/store/toast';
 
 export default function HistoryScreen() {
   const t = useT();
-  const pt=useSettings(s=>s.lang==='pt');
-  const persisted=useSettings(s=>s.persistHistory);
+  const persisted = useSettings((s) => s.persistHistory);
   const { items, clear, fault } = useHistory();
   const [confirming, setConfirming] = useState(false);
+  const erase = async () => {
+    setConfirming(false);
+    try {
+      await clear();
+      toast(t.history.cleared, 'ok');
+    } catch {
+      toast(t.history.clearFailed, 'error');
+    }
+  };
   return (
     <Screen tab title={t.history.title}>
-      {fault?<Txt tone="danger">{pt?'Falha de armazenamento.':'Storage error.'}</Txt>:null}
+      {fault ? <Txt tone="danger">{t.history.fault}</Txt> : null}
       {items.length ? (
         <>
-          <Txt tone="muted">{pt?(persisted?'Registro cifrado: somente resumos sem identificadores são mantidos após fechar.':'Histórico temporário desta sessão.'):(persisted?'Encrypted history stores only de-identified summaries.':'Temporary session history.')}</Txt>
+          <Txt tone="muted">{persisted ? t.history.persisted : t.history.temporary}</Txt>
           <Rows>{items.map((r) => <HistoryRow key={r.id} item={r} />)}</Rows>
           <Button variant="danger" icon={Trash2} label={t.history.clear} onPress={() => setConfirming(true)} />
         </>
@@ -33,7 +41,7 @@ export default function HistoryScreen() {
       )}
       <BottomSheet visible={confirming} title={t.history.confirmTitle} onClose={() => setConfirming(false)}>
         <Txt tone="muted">{t.history.confirm}</Txt>
-        <Button variant="danger" label={t.history.clear} onPress={() => { void clear().then(()=>{setConfirming(false);toast(t.history.cleared,'ok');}).catch(()=>toast(pt?'Falha ao apagar histórico.':'Failed to clear history.','error')); }} />
+        <Button variant="danger" label={t.history.clear} onPress={() => void erase()} />
         <Button variant="ghost" label={t.common.cancel} onPress={() => setConfirming(false)} />
       </BottomSheet>
     </Screen>

@@ -1,6 +1,6 @@
 import { Platform, useWindowDimensions } from 'react-native';
 import { Tabs } from 'expo-router';
-import { History, Radar, SlidersHorizontal } from 'lucide-react-native';
+import { History, Radar, SlidersHorizontal } from '@/components/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';

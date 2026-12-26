@@ -19,7 +19,8 @@ import { useSettings } from '@/store/settings';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 void SplashScreen.preventAutoHideAsync();
-const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000 } } });
+// 'always': tudo aqui funciona sem internet; quem depende de rede trata a própria falha.
+const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, networkMode: 'always' }, mutations: { networkMode: 'always' } } });
 
 export default function RootLayout() {
   const [fontsLoaded, fontError] = useFonts({
@@ -34,7 +35,6 @@ export default function RootLayout() {
 
   useEffect(() => {
     clearTempFiles();
-
   }, []);
   useEffect(() => { if (hydrated) void useHistory.getState().restore(); }, [hydrated]);
   useEffect(() => { if (ready) void SplashScreen.hideAsync(); }, [ready]);

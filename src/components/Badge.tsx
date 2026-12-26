@@ -1,4 +1,4 @@
-import { Check, CircleAlert, CircleDashed, Minus, type LucideIcon } from 'lucide-react-native';
+import { Check, CircleAlert, CircleDashed, Minus, type LucideIcon } from '@/components/icons';
 import { View } from 'react-native';
 import { useTheme } from '@/theme/ThemeProvider';
 import { Txt } from './Txt';

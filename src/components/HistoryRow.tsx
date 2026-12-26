@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { AtSign, Image as ImageIcon, Phone } from 'lucide-react-native';
+import { AtSign, ImageIcon, Phone } from '@/components/icons';
 import { useLocale, useT } from '@/i18n';
 import type { AnalysisResult } from '@/services/types';
 import { targetOf } from '@/store/history';

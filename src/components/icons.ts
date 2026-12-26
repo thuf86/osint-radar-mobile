@@ -1,0 +1,25 @@
+/** Um arquivo por ícone: o índice do pacote colocaria os mais de mil ícones dentro do APK. */
+export type { LucideIcon } from 'lucide-react-native';
+export { default as ArrowLeft } from 'lucide-react-native/icons/arrow-left';
+export { default as AtSign } from 'lucide-react-native/icons/at-sign';
+export { default as Camera } from 'lucide-react-native/icons/camera';
+export { default as Check } from 'lucide-react-native/icons/check';
+export { default as ChevronRight } from 'lucide-react-native/icons/chevron-right';
+export { default as CircleAlert } from 'lucide-react-native/icons/circle-alert';
+export { default as CircleDashed } from 'lucide-react-native/icons/circle-dashed';
+export { default as Database } from 'lucide-react-native/icons/database';
+export { default as ExternalLink } from 'lucide-react-native/icons/external-link';
+export { default as FileDown } from 'lucide-react-native/icons/file-down';
+export { default as FileText } from 'lucide-react-native/icons/file-text';
+export { default as Fingerprint } from 'lucide-react-native/icons/fingerprint-pattern';
+export { default as History } from 'lucide-react-native/icons/history';
+export { default as ImageIcon } from 'lucide-react-native/icons/image';
+export { default as Images } from 'lucide-react-native/icons/images';
+export { default as KeyRound } from 'lucide-react-native/icons/key-round';
+export { default as LockKeyhole } from 'lucide-react-native/icons/lock-keyhole';
+export { default as Minus } from 'lucide-react-native/icons/minus';
+export { default as Phone } from 'lucide-react-native/icons/phone';
+export { default as Radar } from 'lucide-react-native/icons/radar';
+export { default as ShieldCheck } from 'lucide-react-native/icons/shield-check';
+export { default as SlidersHorizontal } from 'lucide-react-native/icons/sliders-horizontal';
+export { default as Trash2 } from 'lucide-react-native/icons/trash-2';

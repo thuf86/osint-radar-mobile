@@ -1,64 +1,147 @@
 import * as Crypto from 'expo-crypto';
 import { File } from 'expo-file-system';
-import { TEST_IMAGE } from './test-image';
-import { useSettings } from '@/store/settings';
 import { TERMS_VERSION } from '@/i18n/legal';
-import { secure } from './secure';
-import { localReport,phoneMetadata } from './local';
+import { useSettings } from '@/store/settings';
+import { localReport, phoneMetadata } from './local';
 import { localOCR } from './ocr';
-import { braveReferences,catalog,gemini,googleReferences,ProviderError,states,summarize,tracked,vision,type Provider,type ReferenceTopic } from './providers';
-import { PURPOSES,type AnalysisResult,type Depth,type Purpose,type Source,type Step } from './types';
+import {
+  braveReferences, catalog, googleReferences, ProviderError, states, summarize, vision,
+  type Provider, type ProviderState, type ReferenceTopic, type References,
+} from './providers';
+import { secure } from './secure';
+import { TEST_IMAGE } from './test-image';
+import { PURPOSES, type AnalysisResult, type Depth, type Purpose, type Source, type Step } from './types';
+
 export type { ReferenceTopic } from './providers';
-export const keyFor={gemini:'geminiKey',search:'geminiKey',vision:'visionKey',brave:'braveKey'} as const;
-export async function getStatus(){
- const apis=Object.fromEntries(await Promise.all((Object.keys(keyFor) as Provider[]).map(async name=>[name,(await secure.get(keyFor[name]))?states[name]??{state:'untested'}:{state:'not_configured'}]))) as Record<Provider,{state:import('./types').ApiState;reason?:string;retryAt?:string;model?:string}>;
- return {count:useSettings.getState().analysisCount,apis};
+export const PROVIDERS: Provider[] = ['gemini', 'search', 'vision', 'brave'];
+export const keyFor = { gemini: 'geminiKey', search: 'geminiKey', vision: 'visionKey', brave: 'braveKey' } as const;
+const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
+
+export async function getStatus() {
+  const entries = await Promise.all(PROVIDERS.map(async (name): Promise<[Provider, ProviderState]> =>
+    [name, (await secure.get(keyFor[name])) ? states[name] ?? { state: 'untested' } : { state: 'not_configured' }]));
+  return { count: useSettings.getState().analysisCount, apis: Object.fromEntries(entries) as Record<Provider, ProviderState> };
 }
-export async function testProvider(name:Provider){
- const key=await secure.get(keyFor[name]);if(!key)throw Error('MISSING_KEY');
- const model=useSettings.getState().fastModel;
- if(name==='gemini')await tracked('gemini',()=>gemini(key,model,'Reply only: OK'),model);
- if(name==='search')await tracked('search',async()=>{const r=await gemini(key,model,'Find the official Docker documentation, cite the website.',true);if(!r.grounded)throw new ProviderError(0,'NO_GROUNDING');},model);
- if(name==='brave')await braveReferences(key,'docker');
- if(name==='vision')await vision(key,TEST_IMAGE);
+
+/** Faz uma chamada real com dados sintéticos. */
+export async function testProvider(name: Provider): Promise<void> {
+  const key = await secure.get(keyFor[name]);
+  if (!key) throw new Error('MISSING_KEY');
+  const { fastModel, fallbackModel } = useSettings.getState();
+  if (name === 'gemini') await summarize(key, fastModel, fallbackModel, 'Reply only: OK');
+  if (name === 'search') await googleReferences(key, fastModel, fallbackModel, 'docker');
+  if (name === 'brave') await braveReferences(key, 'docker');
+  if (name === 'vision') await vision(key, TEST_IMAGE);
 }
-export async function getReferences(topic:ReferenceTopic):Promise<{provider:'google'|'brave'|'catalog';sources:Source[]}>{
- const official=catalog[topic];if(!official)throw Error('TOPIC');
- const google=await secure.get('geminiKey');if(google){try{const sources=await googleReferences(google,useSettings.getState().fastModel,topic);if(sources.length)return {provider:'google',sources};}catch{}}
- const key=await secure.get('braveKey');if(key){try{const sources=await braveReferences(key,topic);if(sources.length)return {provider:'brave',sources};}catch{}}
- return {provider:'catalog',sources:[official]};
-}
-export type AnalysisInput={kind:'phone';phone:string}|{kind:'username';username:string;authorized:boolean}|{kind:'image';uri:string;cloud:boolean};
-export type AnalysisOptions={purpose:Purpose;depth:Depth;ai:boolean};
-export async function analyze(input:AnalysisInput,options:AnalysisOptions):Promise<AnalysisResult>{
- const settings=useSettings.getState();if(settings.acceptedTerms!==TERMS_VERSION||!settings.purpose||!PURPOSES.includes(options.purpose))throw Error('CONSENT');
- const steps:Step[]=[];const sources:Source[]=[];
- const base={id:Crypto.randomUUID(),createdAt:new Date().toISOString(),purpose:options.purpose,steps,sources,report:{markdown:'',generatedBy:'rules' as const}};
- let result:AnalysisResult;
- if(input.kind==='phone'){
-  result={...base,kind:'phone',data:phoneMetadata(input.phone,settings.lang)};steps.push({name:'metadata',status:'ok'});
- }else if(input.kind==='username'){
-  const handle=input.username.trim();if(!input.authorized||!/^([A-Za-z0-9][A-Za-z0-9._-]{0,38})$/.test(handle))throw Error('AUTHORIZATION');
-  result={...base,kind:'username',data:{username:handle,platforms:[{id:'github',name:'GitHub',status:'not_configured',profileUrl:'https://github.com/'+encodeURIComponent(handle)},{id:'gitlab',name:'GitLab',status:'not_configured',profileUrl:'https://gitlab.com/'+encodeURIComponent(handle)}]}};steps.push({name:'platforms',status:'skipped',reason:'MANUAL_LINKS'});
- }else{
-  let extractedText='';
-  try{
-    if(input.cloud){const key=await secure.get('visionKey');if(!key)throw Error('MISSING_KEY');const file=new File(input.uri);if(file.size>5*1024*1024)throw Error('IMAGE_TOO_LARGE');extractedText=await vision(key,await file.base64());}
-    else extractedText=await localOCR(input.uri);
-    steps.push({name:'vision',status:'ok',reason:input.cloud?'CLOUD_OCR':'LOCAL_OCR'});
-  }catch{
-    if(input.cloud){try{extractedText=await localOCR(input.uri);steps.push({name:'vision',status:'ok',reason:'CLOUD_FALLBACK_LOCAL'});}catch{steps.push({name:'vision',status:'failed',reason:'CLOUD_OCR_FAILED'});}}
-    else steps.push({name:'vision',status:'failed',reason:'LOCAL_OCR_FAILED'});
+
+/** Google, depois Brave, depois o catálogo do próprio app. A tela informa qual deles respondeu. */
+export async function getReferences(topic: ReferenceTopic): Promise<References> {
+  const { fastModel, fallbackModel } = useSettings.getState();
+  const google = await secure.get('geminiKey');
+  if (google) {
+    try {
+      const r = await googleReferences(google, fastModel, fallbackModel, topic);
+      if (r.sources.length) return { provider: 'google', ...r };
+    } catch { /* a falha fica registrada na situação da API */ }
   }
-  result={...base,kind:'image',data:{extractedText:extractedText.slice(0,30000),containsPeople:null,pages:[],similarImages:[]}};
- }
- result.report.markdown=localReport(result,settings.lang);
- if(options.ai){
-  const key=await secure.get('geminiKey');
-  if(key){
-   const safe=result.kind==='phone'?{valid:result.data.valid,country:result.data.countryCode,callingCode:result.data.callingCode,lineType:result.data.lineType}:result.kind==='image'?{kind:'document OCR',textDetected:Boolean(result.data.extractedText)}:{kind:'authorized profile links',verification:'manual'};
-   try{const r=await summarize(key,options.depth==='deep'?settings.deepModel:settings.fastModel,settings.fallbackModel,'Write concise technical notes in '+(settings.lang==='pt'?'Brazilian Portuguese':'English')+' on only these non-identifying facts. No identity, locations, ownership claims or invented sources. Data: '+JSON.stringify(safe));result.report={markdown:result.report.markdown+'\n\n## IA / AI\n'+r.text.slice(0,6000),generatedBy:'gemini'};steps.push({name:'synthesis',status:'ok'});}catch{steps.push({name:'synthesis',status:'failed',reason:'AI_FALLBACK'});}
-  }else steps.push({name:'synthesis',status:'not_configured'});
- }else steps.push({name:'synthesis',status:'skipped'});
- settings.set({analysisCount:useSettings.getState().analysisCount+1});return result;
+  const brave = await secure.get('braveKey');
+  if (brave) {
+    try {
+      const sources = await braveReferences(brave, topic);
+      if (sources.length) return { provider: 'brave', sources };
+    } catch { /* idem */ }
+  }
+  return { provider: 'catalog', sources: [catalog[topic]] };
+}
+
+export type AnalysisInput =
+  | { kind: 'phone'; phone: string }
+  | { kind: 'username'; username: string; authorized: boolean }
+  | { kind: 'image'; uri: string; cloud: boolean };
+export interface AnalysisOptions { purpose: Purpose; depth: Depth; ai: boolean }
+
+async function cloudOCR(uri: string): Promise<string> {
+  const key = await secure.get('visionKey');
+  if (!key) throw new Error('MISSING_KEY');
+  const file = new File(uri);
+  if (file.size > MAX_IMAGE_BYTES) throw new Error('IMAGE_TOO_LARGE');
+  return vision(key, await file.base64());
+}
+
+async function readImage(uri: string, cloud: boolean, steps: Step[]): Promise<string> {
+  if (cloud) {
+    try {
+      const text = await cloudOCR(uri);
+      steps.push({ name: 'vision', status: 'ok', reason: 'CLOUD_OCR' });
+      return text;
+    } catch { /* continua no aparelho */ }
+  }
+  try {
+    const text = await localOCR(uri);
+    steps.push({ name: 'vision', status: 'ok', reason: cloud ? 'CLOUD_FALLBACK_LOCAL' : 'LOCAL_OCR' });
+    return text;
+  } catch {
+    steps.push({ name: 'vision', status: 'failed', reason: cloud ? 'CLOUD_OCR_FAILED' : 'LOCAL_OCR_FAILED' });
+    return '';
+  }
+}
+
+/** Único conteúdo que chega ao Gemini: nenhum número, nome de usuário ou texto lido da imagem. */
+export function aiFacts(r: AnalysisResult): Record<string, unknown> {
+  if (r.kind === 'phone') return { valid: r.data.valid, country: r.data.countryCode, callingCode: r.data.callingCode, lineType: r.data.lineType };
+  if (r.kind === 'image') return { kind: 'document OCR', textDetected: Boolean(r.data.extractedText) };
+  return { kind: 'authorized profile links', verification: 'manual' };
+}
+
+export async function analyze(input: AnalysisInput, options: AnalysisOptions): Promise<AnalysisResult> {
+  const settings = useSettings.getState();
+  if (settings.acceptedTerms !== TERMS_VERSION || !settings.purpose || !PURPOSES.includes(options.purpose)) throw new Error('CONSENT');
+  const steps: Step[] = [];
+  const sources: Source[] = [];
+  const base = {
+    id: Crypto.randomUUID(), createdAt: new Date().toISOString(), purpose: options.purpose, steps, sources,
+    report: { markdown: '', generatedBy: 'rules' as const },
+  };
+  let result: AnalysisResult;
+
+  if (input.kind === 'phone') {
+    result = { ...base, kind: 'phone', data: phoneMetadata(input.phone, settings.lang) };
+    steps.push({ name: 'metadata', status: 'ok' });
+  } else if (input.kind === 'username') {
+    const handle = input.username.trim();
+    if (!input.authorized || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,38}$/.test(handle)) throw new Error('AUTHORIZATION');
+    const path = encodeURIComponent(handle);
+    result = {
+      ...base, kind: 'username',
+      data: { username: handle, platforms: [
+        { id: 'github', name: 'GitHub', status: 'manual', profileUrl: `https://github.com/${path}` },
+        { id: 'gitlab', name: 'GitLab', status: 'manual', profileUrl: `https://gitlab.com/${path}` },
+      ] },
+    };
+    steps.push({ name: 'platforms', status: 'skipped', reason: 'MANUAL_LINKS' });
+  } else {
+    const text = await readImage(input.uri, input.cloud, steps);
+    result = { ...base, kind: 'image', data: { extractedText: text.slice(0, 30_000) } };
+  }
+  result.report.markdown = localReport(result, settings.lang);
+
+  if (!options.ai) steps.push({ name: 'synthesis', status: 'skipped' });
+  else {
+    const key = await secure.get('geminiKey');
+    if (!key) steps.push({ name: 'synthesis', status: 'not_configured', reason: 'AI_FALLBACK' });
+    else {
+      const language = settings.lang === 'pt' ? 'Brazilian Portuguese' : 'English';
+      const prompt = `Write concise technical notes in ${language} on only these non-identifying facts. No identity, locations, ownership claims or invented sources. Data: ${JSON.stringify(aiFacts(result))}`;
+      try {
+        const r = await summarize(key, options.depth === 'deep' ? settings.deepModel : settings.fastModel, settings.fallbackModel, prompt);
+        const title = settings.lang === 'pt' ? 'Notas da IA' : 'AI notes';
+        result.report = { markdown: `${result.report.markdown}\n\n## ${title}\n${r.text.slice(0, 6000)}`, generatedBy: 'gemini', model: r.model };
+        steps.push({ name: 'synthesis', status: 'ok' });
+      } catch (e) {
+        steps.push({ name: 'synthesis', status: 'failed', reason: e instanceof ProviderError && e.code === 'QUOTA' ? 'AI_QUOTA' : 'AI_FALLBACK' });
+      }
+    }
+  }
+  settings.set({ analysisCount: useSettings.getState().analysisCount + 1 });
+  return result;
 }
