@@ -49,7 +49,10 @@ jobs:
       matrix:
         include:
           # Imagem sem Google Play: prova que o app não depende dele. As outras só conferem abertura e fluxo básico.
+          - { api: 34, target: default, mode: full }
+          - { api: 26, target: default, mode: smoke }
           - { api: 34, target: google_apis, mode: animado }
+          - { api: 36, target: google_apis_ps16k, mode: smoke }
     steps:
       - uses: actions/checkout@v4
       - name: Baixar o APK universal

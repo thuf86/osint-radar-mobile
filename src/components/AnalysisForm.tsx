@@ -7,6 +7,7 @@ import { useSettings } from '@/store/settings';
 import { Checkbox } from './Checkbox';
 import { Button } from './Button';
 import { Choice } from './Choice';
+import { MultiChoice } from './MultiChoice';
 import { Radar } from './Radar';
 import { Screen } from './Screen';
 import { Txt } from './Txt';
@@ -17,14 +18,14 @@ interface Props {
   note: string;
   busy: boolean;
   disabled?: boolean;
-  onSubmit: (options: { purpose: Purpose; depth: Depth; ai: boolean }) => void;
+  onSubmit: (options: { purposes: Purpose[]; depth: Depth; ai: boolean }) => void;
   children: ReactNode;
 }
 
 /** Moldura comum das três análises: opções, aviso, envio e estado de espera. */
 export function AnalysisForm({ kind, submitLabel, note, busy, disabled, onSubmit, children }: Props) {
   const t = useT();
-  const [purpose, setPurpose] = useState<Purpose>(useSettings.getState().purpose ?? 'RESEARCH');
+  const [purposes, setPurposes] = useState<Purpose[]>(useSettings.getState().purposes);
   const [ai, setAi] = useState(false);
   const aiReady = useStatus().data?.apis.gemini.state !== 'not_configured';
   const [depth, setDepth] = useState<Depth>('fast');
@@ -44,12 +45,12 @@ export function AnalysisForm({ kind, submitLabel, note, busy, disabled, onSubmit
     <Screen
       back
       title={t.kinds[kind].title}
-      footer={<Button label={submitLabel} disabled={disabled} onPress={() => onSubmit({ purpose, depth, ai: ai && aiReady })} />}
+      footer={<Button label={submitLabel} disabled={disabled} onPress={() => onSubmit({ purposes, depth, ai: ai && aiReady })} />}
     >
       {children}
       <Checkbox label={t.options.ai} hint={aiReady ? undefined : t.options.aiMissing} disabled={!aiReady} checked={ai && aiReady} onChange={setAi} />
       {ai && aiReady ? <Choice label={t.options.depth} value={depth} onChange={setDepth} options={[{ value: 'fast', label: t.options.fast }, { value: 'deep', label: t.options.deep }]} /> : null}
-      <Choice label={t.options.purpose} value={purpose} onChange={setPurpose} options={PURPOSES.map((p) => ({ value: p, label: t.purpose[p] }))} />
+      <MultiChoice required label={t.options.purpose} value={purposes} onChange={setPurposes} options={PURPOSES.map((p) => ({ value: p, label: t.purpose[p] }))} />
       <Txt size="caption" tone="muted">{note}</Txt>
     </Screen>
   );

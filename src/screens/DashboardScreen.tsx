@@ -133,7 +133,7 @@ function ReferencePanel() {
             <View className="gap-2">
               {search.data.sources.map((source) => (
                 <Pressable
-                  key={source.url} onPress={() => openUrl(source.url)} accessibilityRole="link" accessibilityLabel={`${source.title}. ${source.domain}`}
+                  key={source.url} onPress={() => void openUrl(source.url)} accessibilityRole="link" accessibilityLabel={`${source.title}. ${source.domain}`}
                   className="flex-row items-center justify-between gap-2 rounded-lg bg-raised px-3 py-3 active:opacity-70"
                 >
                   <View className="flex-1">

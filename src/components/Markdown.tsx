@@ -16,7 +16,7 @@ export function Markdown({ text, sources }: { text: string; sources: Source[] })
       const source = sources[n.n - 1];
       if (!source) return `[${n.n}]`;
       return (
-        <Txt key={i} tone="accent" weight="medium" accessibilityRole="link" accessibilityLabel={fill(t.result.source, { n: n.n })} onPress={() => openUrl(source.url)}>
+        <Txt key={i} tone="accent" weight="medium" accessibilityRole="link" accessibilityLabel={fill(t.result.source, { n: n.n })} onPress={() => void openUrl(source.url)}>
           {`[${n.n}]`}
         </Txt>
       );

@@ -57,9 +57,10 @@ export default function RootLayout() {
 /** Aceite dos termos → acesso → app. Cada grupo só existe quando a condição é verdadeira. */
 function Navigator() {
   const { colors } = useTheme();
-  const accepted = useSettings((s) => s.acceptedTerms === TERMS_VERSION && s.purpose !== null);
+  const accepted = useSettings((s) => s.acceptedTerms === TERMS_VERSION && s.purposes.length > 0);
   return (
-    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'fade_from_bottom' }}>
+    // Sem animação entre telas: no React Native 0.86 para Android ela pode travar a troca ou derrubar o app.
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg }, animation: 'none' }}>
       <Stack.Protected guard={accepted}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="analysis/phone" />

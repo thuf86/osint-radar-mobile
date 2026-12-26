@@ -35,7 +35,7 @@ export async function exportPdf(r: AnalysisResult, t: Dictionary, locale: string
     target: targetOf(r) ?? '',
     meta: [
       new Date(r.createdAt).toLocaleString(locale),
-      ...(r.purpose ? [t.purpose[r.purpose]] : []),
+      ...(r.purposes?.length ? [r.purposes.map((p) => t.purpose[p]).join(', ')] : []),
       ai ? [t.result.byAi, r.report.model].filter(Boolean).join(': ') : t.result.byRules,
     ],
     facts: facts(t, r),

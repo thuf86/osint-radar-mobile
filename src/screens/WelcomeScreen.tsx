@@ -4,6 +4,7 @@ import { View } from 'react-native';
 import { Button } from '@/components/Button';
 import { Checkbox } from '@/components/Checkbox';
 import { Choice } from '@/components/Choice';
+import { MultiChoice } from '@/components/MultiChoice';
 import { Radar } from '@/components/Radar';
 import { Screen } from '@/components/Screen';
 import { Txt } from '@/components/Txt';
@@ -16,15 +17,15 @@ export default function WelcomeScreen() {
   const t = useT();
   const { lang, set } = useSettings();
   const [accepted, setAccepted] = useState(false);
-  const [purpose, setPurpose] = useState<Purpose | null>(null);
-  const ready = accepted && purpose !== null;
+  const [purposes, setPurposes] = useState<Purpose[]>([]);
+  const ready = accepted && purposes.length > 0;
 
   return (
     <Screen compact
       footer={
         <>
           {ready ? null : <Txt size="caption" tone="muted" className="text-center">{t.welcome.mustAccept}</Txt>}
-          <Button label={t.common.continue} disabled={!ready} onPress={() => set({ acceptedTerms: TERMS_VERSION, purpose })} />
+          <Button label={t.common.continue} disabled={!ready} onPress={() => set({ acceptedTerms: TERMS_VERSION, purposes })} />
         </>
       }
     >
@@ -45,7 +46,7 @@ export default function WelcomeScreen() {
         <Button variant="ghost" label={t.welcome.readMore} onPress={() => router.push('/ethics')} />
         <Button variant="ghost" label={t.welcome.readPrivacy} onPress={() => router.push('/privacy')} />
       </View>
-      <Choice label={t.welcome.purpose} value={purpose} onChange={setPurpose} options={PURPOSES.map((p) => ({ value: p, label: t.purpose[p] }))} />
+      <MultiChoice label={t.welcome.purpose} value={purposes} onChange={setPurposes} options={PURPOSES.map((p) => ({ value: p, label: t.purpose[p] }))} />
       <Checkbox label={t.welcome.accept} checked={accepted} onChange={setAccepted} />
     </Screen>
   );

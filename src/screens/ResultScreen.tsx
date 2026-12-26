@@ -53,7 +53,7 @@ export default function ResultScreen() {
       <View className="gap-1">
         {target ? <Txt heading size="title" weight="mono" selectable>{target}</Txt> : null}
         <Txt size="caption" tone="muted">
-          {[new Date(result.createdAt).toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short' }), result.purpose && t.purpose[result.purpose]].filter(Boolean).join(' · ')}
+          {[new Date(result.createdAt).toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short' }), result.purposes?.map((p) => t.purpose[p]).join(', ')].filter(Boolean).join(' · ')}
         </Txt>
       </View>
 
@@ -102,7 +102,7 @@ function Details({ result }: { result: AnalysisResult }) {
           {result.data.platforms.map(({ id, name, profileUrl }) => (
             <Row
               key={id} title={name} detail={profileUrl?.replace('https://', '')}
-              onPress={profileUrl ? () => openUrl(profileUrl) : undefined}
+              onPress={profileUrl ? () => void openUrl(profileUrl) : undefined}
               right={(
                 <View className="flex-row items-center gap-3">
                   <Txt size="caption" tone="muted">{profileUrl ? t.presence.manual : t.presence.hidden}</Txt>

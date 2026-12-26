@@ -1,21 +1,22 @@
-import { useEffect } from 'react';
-import Animated, { useAnimatedStyle, useReducedMotion, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated';
+import { useEffect, useRef } from 'react';
+import { Animated } from 'react-native';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
+import { useReducedMotion } from '@/hooks/reduced-motion';
 
 export function Skeleton({ height = 20, width = '100%' }: { height?: number; width?: number | `${number}%` }) {
   const t = useT();
   const { colors } = useTheme();
   const reduced = useReducedMotion();
-  const opacity = useSharedValue(0.9);
+  const opacity = useRef(new Animated.Value(0.9)).current;
   useEffect(() => {
-    if (!reduced) opacity.value = withRepeat(withTiming(0.4, { duration: 800 }), -1, true);
+    if (reduced) return;
+    const pulse = Animated.loop(Animated.sequence([
+      Animated.timing(opacity, { toValue: 0.4, duration: 800, useNativeDriver: true }),
+      Animated.timing(opacity, { toValue: 0.9, duration: 800, useNativeDriver: true }),
+    ]));
+    pulse.start();
+    return () => pulse.stop();
   }, [reduced, opacity]);
-  const style = useAnimatedStyle(() => ({ opacity: opacity.value }));
-  return (
-    <Animated.View
-      accessibilityLabel={t.common.loading}
-      style={[{ height, width, borderRadius: 8, backgroundColor: colors.raised }, style]}
-    />
-  );
+  return <Animated.View accessibilityLabel={t.common.loading} style={{ height, width, borderRadius: 8, backgroundColor: colors.raised, opacity }} />;
 }

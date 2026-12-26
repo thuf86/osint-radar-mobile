@@ -1,6 +1,5 @@
 import { useEffect } from 'react';
 import { Pressable, View } from 'react-native';
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useToast } from '@/store/toast';
 import { Txt } from './Txt';
@@ -18,7 +17,7 @@ export function ToastHost() {
   if (!current) return null;
   return (
     <View pointerEvents="box-none" className="absolute inset-x-0 px-4" style={{ bottom: insets.bottom + 76 }}>
-      <Animated.View key={current.id} entering={FadeInDown.duration(180)} exiting={FadeOutDown.duration(150)}>
+      <View key={current.id}>
         <Pressable
           onPress={hide}
           accessibilityRole="alert"
@@ -27,7 +26,7 @@ export function ToastHost() {
         >
           <Txt>{current.text}</Txt>
         </Pressable>
-      </Animated.View>
+      </View>
     </View>
   );
 }

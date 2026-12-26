@@ -77,6 +77,11 @@ def center(n):
     return (x1 + x2) // 2, (y1 + y2) // 2
 
 
+def touch(x, y):
+    """Toque de dedo: dura 160 ms e se move alguns pixels. O 'input tap' é instantâneo e escondia botões que falhavam no celular."""
+    sh(f'input swipe {x} {y} {x + 6} {y + 4} 160')
+
+
 def size():
     return tuple(map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1]))
 
@@ -91,7 +96,7 @@ def swipe(down=True, frac=0.4):
 def missing(pattern):
     close = [n for n in nodes() if label(n) == 'Wait']
     if close:
-        x, y = center(close[0]); sh(f'input tap {x} {y}')
+        x, y = center(close[0]); touch(x, y)
     shot('falha')
     raise AssertionError(f'não apareceu: {pattern!r}. Na tela: {[label(n) for n in nodes() if label(n)][:40]}')
 
@@ -126,7 +131,7 @@ def bring(pattern, index=0, timeout=4, **attrs):
 
 def tap(pattern, index=0, **k):
     x, y = center(bring(pattern, index, **k))
-    sh(f'input tap {x} {y}')
+    touch(x, y)
     time.sleep(1)
 
 
@@ -142,7 +147,7 @@ def fill(text):
         assert time.time() < end, 'sem campo de texto'
         time.sleep(0.7)
     x, y = center(field[0])
-    sh(f'input tap {x} {y}')
+    touch(x, y)
     time.sleep(0.8)
     sh('input keyevent 123; ' + 'input keyevent ' + ' '.join(['67'] * 45))
     sh("input text '" + text.replace(' ', '%s') + "'")
@@ -181,7 +186,7 @@ def home_tab(name):
     tab = [n for n in match(f'^{name}(,|$)') if center(n)[1] > h * 0.85]
     assert tab, f'aba {name} não encontrada'
     x, y = center(tab[0])
-    sh(f'input tap {x} {y}')
+    touch(x, y)
     time.sleep(1.2)
 
 
@@ -194,9 +199,9 @@ def focused():
     return sh('dumpsys activity activities | grep -E "ResumedActivity|topResumed"') + sh('dumpsys window | grep mCurrentFocus')
 
 
-def step(title, full=True):
+def step(title, full=True, animated=False):
     def deco(fn):
-        if full and MODE != 'full':
+        if full and MODE != 'full' and not (animated and MODE == 'animado'):
             return fn
         t = time.time()
         try:
@@ -245,7 +250,7 @@ def _():
 
 @step('Aceite dos termos e painel', full=False)
 def _():
-    tap('^Segurança$')
+    tap('^Todas$')
     tap('^Li e aceito')
     tap('^Continuar$')
     for i in range(3):
@@ -340,11 +345,11 @@ def _():
         n for n in nodes() if (n.get('resource-id') or '').endswith('icon_thumbnail')]
     assert thumbs, f'seletor sem miniaturas: {[label(n) for n in nodes() if label(n)][:30]}'
     x, y = center(thumbs[0])
-    sh(f'input tap {x} {y}')
+    touch(x, y)
     time.sleep(2)
     done = match('^(Add|Done|Adicionar|Concluir)')
     if done:
-        x, y = center(done[0]); sh(f'input tap {x} {y}')
+        x, y = center(done[0]); touch(x, y)
     wait('^Imagem escolhida$', timeout=25)
     note = ''
     if ROOT:
@@ -371,23 +376,23 @@ def _():
     time.sleep(2)
     allow = match('(?i)^(while using the app|durante o uso)')
     assert allow, 'o pedido de permissão da câmera não apareceu'
-    x, y = center(allow[0]); sh(f'input tap {x} {y}')
+    x, y = center(allow[0]); touch(x, y)
     time.sleep(6)
     for _i in range(4):
         more = match('(?i)^(next|while using the app|only this time|got it|ok|deny)$')
         if not more:
             break
-        x, y = center(more[0]); sh(f'input tap {x} {y}'); time.sleep(2)
+        x, y = center(more[0]); touch(x, y); time.sleep(2)
     shot('camera')
     assert PKG not in re.sub(r'.*topResumed', '', focused().split('mCurrentFocus')[-1]), 'a câmera não abriu'
     shutter = match('(?i)shutter|take photo|obturador')
     if shutter:
-        x, y = center(shutter[0]); sh(f'input tap {x} {y}')
+        x, y = center(shutter[0]); touch(x, y)
     else:
         sh('input keyevent 27')
     time.sleep(5)
     done = wait('(?i)^(done|ok|concluir)$', timeout=15)
-    x, y = center(done[0]); sh(f'input tap {x} {y}')
+    x, y = center(done[0]); touch(x, y)
     wait('^Imagem escolhida$', timeout=25)
     shot('foto')
 
@@ -397,7 +402,7 @@ def open_api(name):
     tap(f'^{name}(\\.|$)')
 
 
-@step('Chave de API: gravação cifrada, fora do log')
+@step('Chave de API: gravação cifrada, fora do log', animated=True)
 def _():
     open_api('Gemini')
     fill(KEY)
@@ -434,6 +439,23 @@ def _():
     return '; '.join(seen)
 
 
+@step('Botão que abre o site de cada API', animated=True)
+def _():
+    network(True)
+    for name in ('Gemini', 'Busca do Google', 'Cloud Vision', 'Brave Search'):
+        open_api(name)
+        tap('^Abrir o site e gerar a chave$')
+        end = time.time() + 20
+        while PKG in focused().split('mCurrentFocus')[-1]:
+            assert time.time() < end, f'{name}: o navegador não abriu'
+            time.sleep(1)
+        start()
+        time.sleep(1.5)
+        sh('input keyevent 4')
+        time.sleep(1)
+    network(False)
+
+
 @step('Fontes técnicas: queda para o catálogo local')
 def _():
     home_tab('Painel')
@@ -446,7 +468,7 @@ def toggle(name):
     home_tab('Ajustes')
     n = bring(f'^{name}$', checkable='true')
     x, y = center(n)
-    sh(f'input tap {x} {y}')
+    touch(x, y)
     time.sleep(1.5)
 
 
@@ -487,11 +509,24 @@ def _():
     assert not is_on('Bloqueio por biometria ou PIN')
 
 
+def refuse():
+    """Cancela o pedido de autenticação até sobrar só a tela de bloqueio do app."""
+    for _ in range(6):
+        if match('^App bloqueado$'):
+            break
+        sh('input keyevent 4')
+        time.sleep(2)
+        if PKG not in sh('dumpsys activity activities | grep topResumed'):
+            start()
+            time.sleep(3)
+    wait('^App bloqueado$')
+
+
 def pin():
     time.sleep(2.5)
     more = match('(?i)^(use pin|usar pin)$')
     if more:
-        x, y = center(more[0]); sh(f'input tap {x} {y}'); time.sleep(2)
+        x, y = center(more[0]); touch(x, y); time.sleep(2)
     shot('pin')
     sh('input text 1234')
     sh('input keyevent 66')
@@ -505,23 +540,14 @@ def _():
     pin()
     assert is_on('Bloqueio por biometria ou PIN'), 'não ativou'
     restart()
-    time.sleep(4)
-    sh('input keyevent 4')
-    time.sleep(2)
-    if PKG not in focused():
-        start()
-        time.sleep(3)
-        sh('input keyevent 4')
-        time.sleep(1)
-    wait('^App bloqueado$')
+    time.sleep(5)
+    refuse()
     absent('Modo independente|^Painel')
     shot('bloqueado')
     sh(f"am start -a android.intent.action.VIEW -d 'osintradar-mobile://history' {PKG}")
     time.sleep(3)
     absent('oculto|Apagar histórico')
-    if not match('^App bloqueado$'):
-        sh('input keyevent 4'); time.sleep(1)
-    wait('^App bloqueado$')
+    refuse()
     tap('^Desbloquear$')
     pin()
     wait('^Painel', timeout=20)

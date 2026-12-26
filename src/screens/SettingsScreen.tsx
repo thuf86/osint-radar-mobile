@@ -7,13 +7,14 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Card, Section } from '@/components/Card';
 import { Choice } from '@/components/Choice';
-import { Database, FileText, Fingerprint, KeyRound, ShieldCheck, SlidersHorizontal, Trash2 } from '@/components/icons';
+import { Database, ExternalLink, FileText, Fingerprint, KeyRound, ShieldCheck, SlidersHorizontal, Trash2 } from '@/components/icons';
 import { Input } from '@/components/Input';
+import { MultiChoice } from '@/components/MultiChoice';
 import { Row, Rows } from '@/components/Row';
 import { Screen } from '@/components/Screen';
 import { Txt, type Tone } from '@/components/Txt';
 import { useStatus } from '@/hooks/queries';
-import { useLocale, useT } from '@/i18n';
+import { fill, useLocale, useT } from '@/i18n';
 import { apiDetail } from '@/i18n/api-detail';
 import { keyFor, PROVIDERS, testProvider } from '@/services/api';
 import { authenticate, canLock } from '@/services/biometrics';
@@ -26,8 +27,9 @@ import { toast } from '@/store/toast';
 import { useTheme } from '@/theme/ThemeProvider';
 import { openUrl } from '@/utils/open-url';
 
-const links: Record<Exclude<Provider, 'search'>, string> = {
+const links: Record<Provider, string> = {
   gemini: 'https://aistudio.google.com/apikey',
+  search: 'https://aistudio.google.com/apikey',
   vision: 'https://console.cloud.google.com/apis/library/vision.googleapis.com',
   brave: 'https://api-dashboard.search.brave.com/',
 };
@@ -115,7 +117,7 @@ export default function SettingsScreen() {
       <Section title={t.settings.preferences}>
         <Choice<ThemeChoice> label={t.settings.theme} value={s.theme} onChange={(theme) => s.set({ theme })} options={[{ value: 'dark', label: t.settings.dark }, { value: 'light', label: t.settings.light }, { value: 'system', label: t.settings.system }]} />
         <Choice<Lang> label={t.settings.language} value={s.lang} onChange={(lang) => s.set({ lang })} options={[{ value: 'pt', label: 'Português' }, { value: 'en', label: 'English' }]} />
-        <Choice label={t.settings.purpose} value={s.purpose} onChange={(purpose) => s.set({ purpose })} options={PURPOSES.map((p) => ({ value: p, label: t.purpose[p] }))} />
+        <MultiChoice required label={t.settings.purpose} value={s.purposes} onChange={(purposes) => s.set({ purposes })} options={PURPOSES.map((p) => ({ value: p, label: t.purpose[p] }))} />
       </Section>
 
       <Section title={t.settings.security}>
@@ -199,7 +201,11 @@ function ProviderForm({ provider, busy, setBusy }: { provider: Provider; busy: b
   return (
     <>
       {api ? <Txt tone="muted">{[t.apis[api.state], apiDetail(t, api, locale)].filter(Boolean).join('. ')}</Txt> : null}
-      {provider === 'search' ? <Txt tone="muted" size="caption">{t.settings.searchNote}</Txt> : (
+      <View className="gap-2">
+        <Button variant="secondary" icon={ExternalLink} label={t.settings.openSite} onPress={() => void openUrl(links[provider]).then((ok) => { if (!ok) setMessage({ text: fill(t.settings.siteFailed, { url: links[provider] }), tone: 'danger' }); })} />
+        <Txt tone="muted" size="caption">{t.settings.siteHelp[provider]}</Txt>
+      </View>
+      {provider === 'search' ? null : (
         <>
           <Input label={t.settings.newKey} value={key} onChangeText={setKey} secureTextEntry autoComplete="off" importantForAutofill="no" mono />
           <Button label={t.common.save} disabled={!key.trim() || busy} onPress={() => void save()} />
@@ -207,12 +213,9 @@ function ProviderForm({ provider, busy, setBusy }: { provider: Provider; busy: b
       )}
       <Button variant="secondary" label={t.settings.test} disabled={!hasKey || busy} loading={busy} onPress={() => void run(async () => { await testProvider(provider); return t.settings.testOk; })} />
       {message ? <Txt tone={message.tone} accessibilityLiveRegion="polite">{message.text}</Txt> : <Txt tone="muted" size="caption">{hasKey ? t.settings.untestedNote : t.settings.missingKey}</Txt>}
-      {provider === 'search' ? null : (
-        <View className="-ml-5 flex-row flex-wrap">
-          <Button variant="ghost" label={t.settings.getKey} onPress={() => openUrl(links[provider])} />
-          {hasKey ? <Button variant="ghost" label={t.settings.removeKey} disabled={busy} onPress={() => void run(async () => { await secure.remove(keyFor[provider]); forget(provider); return t.settings.keyRemoved; })} /> : null}
-        </View>
-      )}
+      {provider !== 'search' && hasKey ? (
+        <Button variant="danger" label={t.settings.removeKey} disabled={busy} onPress={() => void run(async () => { await secure.remove(keyFor[provider]); forget(provider); return t.settings.keyRemoved; })} />
+      ) : null}
     </>
   );
 }

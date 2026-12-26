@@ -1,7 +1,7 @@
 export const pt = {
   common: {
     continue: 'Continuar', cancel: 'Cancelar', back: 'Voltar', close: 'Fechar', save: 'Salvar',
-    tryAgain: 'Tentar de novo', seeAll: 'Ver todas', loading: 'Carregando',
+    tryAgain: 'Tentar de novo', seeAll: 'Ver todas', loading: 'Carregando', all: 'Todas',
   },
   tabs: { dashboard: 'Painel', history: 'Histórico', settings: 'Ajustes' },
   welcome: {
@@ -15,8 +15,8 @@ export const pt = {
     ],
     readMore: 'Ler uso ético e base legal', readPrivacy: 'Ler política de privacidade',
     accept: 'Li e aceito as condições de uso e a política de privacidade',
-    purpose: 'Qual é a sua finalidade de uso?',
-    mustAccept: 'Marque o aceite e escolha uma finalidade para continuar.',
+    purpose: 'Finalidades de uso (marque uma ou mais)',
+    mustAccept: 'Marque o aceite e escolha ao menos uma finalidade para continuar.',
   },
   purpose: { JOURNALISM: 'Jornalismo', RESEARCH: 'Pesquisa', COMPLIANCE: 'Compliance', SECURITY: 'Segurança' },
   dashboard: {
@@ -75,7 +75,7 @@ export const pt = {
     cloud: 'Autorizo enviar esta imagem ao Google Cloud Vision', cloudMissing: 'Para usar o Cloud Vision, cadastre a chave em Ajustes.',
     cameraDenied: 'Permita o uso da câmera nos ajustes do aparelho.', failed: 'Não foi possível abrir essa imagem.',
   },
-  options: { depth: 'Modelo da IA', fast: 'Rápido', deep: 'Aprofundado', purpose: 'Finalidade desta consulta', ai: 'Usar o Gemini nas notas técnicas (sem enviar identificadores)', aiMissing: 'Para usar o Gemini, cadastre a chave em Ajustes.' },
+  options: { depth: 'Modelo da IA', fast: 'Rápido', deep: 'Aprofundado', purpose: 'Finalidades desta consulta', ai: 'Usar o Gemini nas notas técnicas (sem enviar identificadores)', aiMissing: 'Para usar o Gemini, cadastre a chave em Ajustes.' },
   running: { title: 'Processando', note: 'Quando há chamada de API, pode demorar.', failed: 'Não foi possível concluir a análise.' },
   result: {
     report: 'Relatório', sources: 'Fontes', steps: 'Etapas da consulta', data: 'Dados', platforms: 'Plataformas',
@@ -105,11 +105,16 @@ export const pt = {
     clearFailed: 'Não foi possível apagar o histórico.', fault: 'Falha no armazenamento cifrado. As últimas consultas podem não ter sido guardadas.',
   },
   settings: {
-    title: 'Ajustes', purpose: 'Finalidade de uso', independent: 'Aplicativo independente: sem servidor, conta ou computador.',
+    title: 'Ajustes', purpose: 'Finalidades de uso', independent: 'Aplicativo independente: sem servidor, conta ou computador.',
     integrations: 'Integrações opcionais', integrationsNote: 'As chaves ficam cifradas neste aparelho. Cada teste faz uma chamada real e pode consumir sua cota.',
-    newKey: 'Nova chave de API', keyInvalid: 'Essa chave não tem o formato esperado.', keySaved: 'Chave salva', keyRemoved: 'Chave removida', removeKey: 'Remover chave', getKey: 'Obter ou gerenciar chave',
+    newKey: 'Nova chave de API', keyInvalid: 'Essa chave não tem o formato esperado.', keySaved: 'Chave salva', keyRemoved: 'Chave removida', removeKey: 'Remover chave', openSite: 'Abrir o site e gerar a chave', siteFailed: 'Nenhum navegador abriu o site. Digite o endereço: {url}',
+    siteHelp: {
+      gemini: 'No Google AI Studio, entre com sua conta, toque em criar chave de API, copie e cole abaixo.',
+      search: 'A Busca do Google usa a mesma chave do Gemini. Gere no Google AI Studio e cadastre na opção Gemini. A busca pode ter cota própria.',
+      vision: 'No Google Cloud, ative a API Cloud Vision e o faturamento. Depois crie a chave em APIs e serviços, Credenciais, e cole abaixo.',
+      brave: 'No painel da Brave, crie a conta, escolha um plano, gere a chave e cole abaixo.',
+    },
     test: 'Testar API', testOk: 'A API respondeu', missingKey: 'Cadastre a chave antes de testar.', untestedNote: 'A situação só muda depois de uma chamada real.',
-    searchNote: 'Usa a mesma chave do Gemini. A busca pode ter cota própria.',
     models: 'Modelos Gemini', modelFast: 'Modelo rápido', modelDeep: 'Modelo aprofundado', modelFallback: 'Modelo reserva', modelsSaved: 'Modelos salvos',
     modelsNote: 'O reserva só entra quando o modelo principal não existe (404) ou está fora do ar (503). Ele nunca contorna uma cota esgotada (429).',
     preferences: 'Preferências', theme: 'Tema', dark: 'Escuro', light: 'Claro', system: 'Do aparelho', language: 'Idioma',

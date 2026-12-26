@@ -19,7 +19,7 @@ export function SearchSuggestions({ html, label }: { html: string; label: string
         style={{ backgroundColor: 'transparent' }}
         onShouldStartLoadWithRequest={({ url }) => {
           if (url === 'about:blank' || url.startsWith('data:')) return true;
-          openUrl(url);
+          void openUrl(url);
           return false;
         }}
       />

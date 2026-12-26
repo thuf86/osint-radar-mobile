@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar';
 import * as SystemUI from 'expo-system-ui';
 import { vars } from 'nativewind';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
-import { useColorScheme, View } from 'react-native';
+import { Appearance, Platform, useColorScheme, View } from 'react-native';
 import { useSettings } from '@/store/settings';
 import { cssVariables, palette, type ColorToken, type ThemeName } from './tokens';
 
@@ -22,6 +22,8 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const choice = useSettings((s) => s.theme);
   const device = useColorScheme();
   const name: ThemeName = choice === 'system' ? (device === 'light' ? 'light' : 'dark') : choice;
+  // Barra de navegação, teclado e avisos do Android seguem o tema do app, não só o do aparelho.
+  useEffect(() => { if (Platform.OS !== 'web') Appearance.setColorScheme(choice === 'system' ? 'unspecified' : choice); }, [choice]);
   useEffect(() => { void SystemUI.setBackgroundColorAsync(palette[name].bg); }, [name]);
   return (
     <Context.Provider value={{ name, colors: palette[name] }}>

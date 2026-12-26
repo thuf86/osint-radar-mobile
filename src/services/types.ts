@@ -21,7 +21,7 @@ export interface UsernameData { username: string; platforms: { id: string; name:
 export interface ImageData { extractedText: string }
 
 interface Base<K extends Kind, D> {
-  id: string; kind: K; createdAt: string; purpose?: Purpose; data: D;
+  id: string; kind: K; createdAt: string; purposes?: Purpose[]; data: D;
   report: { markdown: string; generatedBy: 'gemini' | 'rules'; model?: string };
   sources: Source[]; steps: Step[];
 }

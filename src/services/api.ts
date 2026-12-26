@@ -58,7 +58,7 @@ export type AnalysisInput =
   | { kind: 'phone'; phone: string }
   | { kind: 'username'; username: string; authorized: boolean }
   | { kind: 'image'; uri: string; cloud: boolean };
-export interface AnalysisOptions { purpose: Purpose; depth: Depth; ai: boolean }
+export interface AnalysisOptions { purposes: Purpose[]; depth: Depth; ai: boolean }
 
 async function cloudOCR(uri: string): Promise<string> {
   const key = await secure.get('visionKey');
@@ -95,11 +95,11 @@ export function aiFacts(r: AnalysisResult): Record<string, unknown> {
 
 export async function analyze(input: AnalysisInput, options: AnalysisOptions): Promise<AnalysisResult> {
   const settings = useSettings.getState();
-  if (settings.acceptedTerms !== TERMS_VERSION || !settings.purpose || !PURPOSES.includes(options.purpose)) throw new Error('CONSENT');
+  if (settings.acceptedTerms !== TERMS_VERSION || !options.purposes.length || !options.purposes.every((p) => PURPOSES.includes(p))) throw new Error('CONSENT');
   const steps: Step[] = [];
   const sources: Source[] = [];
   const base = {
-    id: Crypto.randomUUID(), createdAt: new Date().toISOString(), purpose: options.purpose, steps, sources,
+    id: Crypto.randomUUID(), createdAt: new Date().toISOString(), purposes: options.purposes, steps, sources,
     report: { markdown: '', generatedBy: 'rules' as const },
   };
   let result: AnalysisResult;

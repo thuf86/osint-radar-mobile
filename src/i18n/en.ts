@@ -3,7 +3,7 @@ import type { Dictionary } from './pt.ts';
 export const en: Dictionary = {
   common: {
     continue: 'Continue', cancel: 'Cancel', back: 'Back', close: 'Close', save: 'Save',
-    tryAgain: 'Try again', seeAll: 'See all', loading: 'Loading',
+    tryAgain: 'Try again', seeAll: 'See all', loading: 'Loading', all: 'All',
   },
   tabs: { dashboard: 'Dashboard', history: 'History', settings: 'Settings' },
   welcome: {
@@ -17,8 +17,8 @@ export const en: Dictionary = {
     ],
     readMore: 'Read ethical use and legal basis', readPrivacy: 'Read the privacy policy',
     accept: 'I have read and accept the terms of use and the privacy policy',
-    purpose: 'What will you use it for?',
-    mustAccept: 'Accept the terms and choose a purpose to continue.',
+    purpose: 'Purposes of use (pick one or more)',
+    mustAccept: 'Accept the terms and choose at least one purpose to continue.',
   },
   purpose: { JOURNALISM: 'Journalism', RESEARCH: 'Research', COMPLIANCE: 'Compliance', SECURITY: 'Security' },
   dashboard: {
@@ -77,7 +77,7 @@ export const en: Dictionary = {
     cloud: 'I authorize sending this image to Google Cloud Vision', cloudMissing: 'To use Cloud Vision, add the key in Settings.',
     cameraDenied: 'Allow camera access in your device settings.', failed: 'That image could not be opened.',
   },
-  options: { depth: 'AI model', fast: 'Fast', deep: 'In depth', purpose: 'Purpose of this query', ai: 'Use Gemini for technical notes (no identifiers sent)', aiMissing: 'To use Gemini, add the key in Settings.' },
+  options: { depth: 'AI model', fast: 'Fast', deep: 'In depth', purpose: 'Purposes of this query', ai: 'Use Gemini for technical notes (no identifiers sent)', aiMissing: 'To use Gemini, add the key in Settings.' },
   running: { title: 'Processing', note: 'API calls can take a while.', failed: 'The analysis could not be completed.' },
   result: {
     report: 'Report', sources: 'Sources', steps: 'Query steps', data: 'Data', platforms: 'Platforms',
@@ -107,11 +107,16 @@ export const en: Dictionary = {
     clearFailed: 'The history could not be cleared.', fault: 'Encrypted storage failed. The latest queries may not have been kept.',
   },
   settings: {
-    title: 'Settings', purpose: 'Purpose of use', independent: 'Independent app: no server, account or computer.',
+    title: 'Settings', purpose: 'Purposes of use', independent: 'Independent app: no server, account or computer.',
     integrations: 'Optional integrations', integrationsNote: 'Keys are encrypted on this device. Each test makes a real call and may consume your quota.',
-    newKey: 'New API key', keyInvalid: 'That key does not have the expected format.', keySaved: 'Key saved', keyRemoved: 'Key removed', removeKey: 'Remove key', getKey: 'Get or manage key',
+    newKey: 'New API key', keyInvalid: 'That key does not have the expected format.', keySaved: 'Key saved', keyRemoved: 'Key removed', removeKey: 'Remove key', openSite: 'Open the site and create a key', siteFailed: 'No browser opened the site. Type the address: {url}',
+    siteHelp: {
+      gemini: 'In Google AI Studio, sign in, create an API key, copy it and paste it below.',
+      search: 'Google Search uses the same key as Gemini. Create it in Google AI Studio and save it under Gemini. Search may have its own quota.',
+      vision: 'In Google Cloud, enable the Cloud Vision API and billing. Then create a key under APIs and services, Credentials, and paste it below.',
+      brave: 'In the Brave dashboard, create an account, choose a plan, generate the key and paste it below.',
+    },
     test: 'Test API', testOk: 'The API answered', missingKey: 'Add the key before testing.', untestedNote: 'The status only changes after a real call.',
-    searchNote: 'Uses the same key as Gemini. Search may have its own quota.',
     models: 'Gemini models', modelFast: 'Fast model', modelDeep: 'In-depth model', modelFallback: 'Fallback model', modelsSaved: 'Models saved',
     modelsNote: 'The fallback is only used when the main model does not exist (404) or is down (503). It never works around an exhausted quota (429).',
     preferences: 'Preferences', theme: 'Theme', dark: 'Dark', light: 'Light', system: 'Device', language: 'Language',
