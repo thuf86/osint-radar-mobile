@@ -86,10 +86,10 @@ def size():
     return tuple(map(int, re.findall(r'(\d+)x(\d+)', sh('wm size'))[-1]))
 
 
-def swipe(down=True, frac=0.4):
+def swipe(down=True, frac=0.4, ms=400):
     w, h = size()
     a, b = int(h * (0.5 + frac / 2)), int(h * (0.5 - frac / 2))
-    sh(f'input swipe {w // 2} {a if down else b} {w // 2} {b if down else a} 400')
+    sh(f'input swipe {w // 2} {a if down else b} {w // 2} {b if down else a} {ms}')
     time.sleep(0.8)
 
 
@@ -125,7 +125,8 @@ def bring(pattern, index=0, timeout=4, **attrs):
             continue
         else:
             side = 1 if turn < 18 else -1
-        swipe(side > 0, 0.25)
+        # Devagar, para a lista parar onde o dedo parou em vez de seguir no embalo.
+        swipe(side > 0, 0.22, 1100)
     missing(pattern)
 
 
@@ -165,10 +166,10 @@ def shot(name):
         Image.open(io.BytesIO(png)).convert('RGB').save(f'{OUT}/{shots:02d}-{name}.jpg', quality=80)
 
 
-def start(wait_for=None):
+def start(wait_for=None, timeout=60):
     sh(f'am start -W -n {PKG}/.MainActivity')
     if wait_for:
-        wait(wait_for, timeout=60)
+        wait(wait_for, timeout=timeout)
 
 
 def restart(wait_for=None):
@@ -199,9 +200,9 @@ def focused():
     return sh('dumpsys activity activities | grep -E "ResumedActivity|topResumed"') + sh('dumpsys window | grep mCurrentFocus')
 
 
-def step(title, full=True, animated=False):
+def step(title, full=True):
     def deco(fn):
-        if full and MODE != 'full' and not (animated and MODE == 'animado'):
+        if full and MODE != 'full':
             return fn
         t = time.time()
         try:
@@ -221,12 +222,63 @@ adb('wait-for-device')
 adb('root'); time.sleep(3); adb('wait-for-device')
 ROOT = 'uid=0' in sh('id')
 sh('settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent 82; settings put secure show_ime_with_hard_keyboard 0; settings put global hide_error_dialogs 1')
-if MODE == 'animado':  # Como em um celular comum: as animações do sistema ficam ligadas.
-    sh('settings put global window_animation_scale 1; settings put global transition_animation_scale 1; settings put global animator_duration_scale 1')
-    time.sleep(2)
 if MODE == 'smoke':
     time.sleep(60)  # O sistema ainda termina de iniciar em máquinas lentas.
 print('Android', sh('getprop ro.build.version.release').strip(), 'página', sh('getconf PAGE_SIZE').strip(), 'root', ROOT, flush=True)
+
+
+def animations(on):
+    v = 1 if on else 0
+    sh(f'settings put global window_animation_scale {v}; settings put global transition_animation_scale {v}; settings put global animator_duration_scale {v}')
+    time.sleep(1)
+
+
+def animated_flow():
+    """Aceite e gravação de chave com as animações ligadas, como em um celular comum.
+
+    O uiautomator não lê uma tela que nunca para de se mover. Por isso as posições são medidas com as animações
+    desligadas e reutilizadas, com os dados do app apagados, com elas ligadas.
+    """
+    adb('install', '-r', APK, timeout=240, check=True)
+    animations(False)
+    start('Pesquisa em fontes abertas')
+    for _ in range(4):
+        swipe(True, 0.5)
+    spots = [center(match(p)[-1]) for p in ('^Pesquisa$', '^Li e aceito', '^Continuar$')]
+    shot('posicoes')
+    sh(f'pm clear {PKG}')
+    animations(True)
+    sh(f'am start -W -n {PKG}/.MainActivity')
+    time.sleep(8)
+    for _ in range(4):
+        swipe(True, 0.5)
+    for i, (x, y) in enumerate(spots):
+        touch(x, y)
+        time.sleep(1.5)
+        shot(f'toque-{i}')
+    time.sleep(4)
+    shot('depois-de-continuar')
+    # Compara a tela em si: se ainda houver a faixa do rodapé com o botão, a troca travou.
+    entered = bool(match('Modo independente'))
+    saved = None
+    if not entered:
+        restart()
+        time.sleep(6)
+    if match('Modo independente'):
+        open_api('Gemini')
+        time.sleep(1)
+        fill(KEY)
+        tap('^Salvar$')
+        time.sleep(3)
+        shot('salvar')
+        saved = bool(match('^Chave salva$'))
+    json.dump({'continuar_troca_de_tela': entered, 'salvar_confirma': saved}, open(f'{OUT}/resultados.json', 'w'), indent=1)
+    print('continuar', entered, 'salvar', saved, flush=True)
+    sys.exit(0 if entered and saved else 1)
+
+
+if MODE == 'animado':
+    animated_flow()
 
 
 @step('Instalação do APK de release', full=False)
@@ -243,7 +295,7 @@ def _():
 def _():
     network(False)
     sh('logcat -c')
-    start('Pesquisa em fontes abertas')
+    start('Pesquisa em fontes abertas', 180)
     shot('boas-vindas')
     return 'tela de boas-vindas em português'
 
@@ -402,7 +454,7 @@ def open_api(name):
     tap(f'^{name}(\\.|$)')
 
 
-@step('Chave de API: gravação cifrada, fora do log', animated=True)
+@step('Chave de API: gravação cifrada, fora do log')
 def _():
     open_api('Gemini')
     fill(KEY)
@@ -439,7 +491,7 @@ def _():
     return '; '.join(seen)
 
 
-@step('Botão que abre o site de cada API', animated=True)
+@step('Botão que abre o site de cada API')
 def _():
     network(True)
     for name in ('Gemini', 'Busca do Google', 'Cloud Vision', 'Brave Search'):

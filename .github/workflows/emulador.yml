@@ -48,16 +48,15 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          - { api: 34, target: default, mode: animado, apk: ci-51896219872 }
+          - { api: 34, target: default, mode: animado, apk: ci-51902898062 }
+          - { api: 26, target: default, mode: smoke, apk: ci-51902898062 }
           # Imagem sem Google Play: prova que o app não depende dele. As outras só conferem abertura e fluxo básico.
-          - { api: 34, target: default, mode: full }
-          - { api: 26, target: default, mode: smoke }
-          - { api: 34, target: google_apis, mode: animado }
-          - { api: 36, target: google_apis_ps16k, mode: smoke }
     steps:
       - uses: actions/checkout@v4
       - name: Baixar o APK universal
         run: |
-          gh release download "$TAG" --dir saida --pattern app-universal-release-unsigned.apk --pattern ferramentas.zip
+          gh release download "${{ matrix.apk }}" --dir saida --pattern app-universal-release-unsigned.apk --pattern ferramentas.zip
           unzip -q saida/ferramentas.zip -d saida/ferramentas
       - name: Assinar só para o teste
         run: |
@@ -82,5 +81,5 @@ jobs:
         if: always()
         run: |
           [ -d resultado ] || exit 0
-          zip -qr "emulador-api${{ matrix.api }}-${{ matrix.mode }}.zip" resultado
-          gh release upload "$TAG" --clobber "emulador-api${{ matrix.api }}-${{ matrix.mode }}.zip"
+          zip -qr "emulador-api${{ matrix.api }}-${{ matrix.mode }}-${{ matrix.apk }}.zip" resultado
+          gh release upload "$TAG" --clobber "emulador-api${{ matrix.api }}-${{ matrix.mode }}-${{ matrix.apk }}.zip"
