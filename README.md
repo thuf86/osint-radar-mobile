@@ -33,7 +33,7 @@ Erros tratados: 401, 403, 404, 429 e 503, falta de internet e demora. Após um 4
 ## Compilar
 
 ### Pelo GitHub
-`.github/workflows/android.yml` roda os testes, compila e usa o app em emuladores a cada envio. Os APKs saem **sem assinatura** em Actions > Artifacts, para a chave nunca passar pelo GitHub. Para assinar:
+`.github/workflows/android.yml` roda os testes, compila uma arquitetura por máquina e usa o app em emuladores a cada envio. `emulador.yml` repete só os emuladores. Os APKs saem **sem assinatura**, como rascunho em Releases, para a chave nunca passar pelo GitHub. Para assinar:
 
     bash scripts/sign-apk.sh app-arm64-v8a-release-unsigned.apk
 
