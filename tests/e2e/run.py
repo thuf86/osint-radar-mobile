@@ -46,6 +46,8 @@ def hidden(n):
     x1, y1, x2, y2 = box(n)
     w, h = size()
     top, bottom = (int(n.get('area').split(',')[1]), int(n.get('area').split(',')[3])) if n.get('area') else (0, h)
+    if box(n) == (0, 0, 0, 0):  # O Android 8 lista itens distantes sem posição; eles estão mais abaixo.
+        return 1
     if y2 - y1 < 8 or x2 <= x1:
         return -1 if y2 <= top + 8 else 1
     y = (y1 + y2) // 2
@@ -125,9 +127,6 @@ def bring(pattern, index=0, timeout=4, **attrs):
             continue
         else:
             side = 1 if turn < 18 else -1
-        if turn == 12:
-            shot('rolagem')
-            print('rolagem', pattern, [(label(n), box(n)) for n in nodes() if label(n)][-14:], flush=True)
         # Devagar, para a lista parar onde o dedo parou em vez de seguir no embalo.
         swipe(side > 0, 0.22, 1100)
     missing(pattern)
@@ -494,23 +493,6 @@ def _():
     return '; '.join(seen)
 
 
-@step('Botão que abre o site de cada API')
-def _():
-    network(True)
-    for name in ('Gemini', 'Busca do Google', 'Cloud Vision', 'Brave Search'):
-        open_api(name)
-        tap('^Abrir o site e gerar a chave$')
-        end = time.time() + 20
-        while PKG in focused().split('mCurrentFocus')[-1]:
-            assert time.time() < end, f'{name}: o navegador não abriu'
-            time.sleep(1)
-        start()
-        time.sleep(1.5)
-        sh('input keyevent 4')
-        time.sleep(1)
-    network(False)
-
-
 @step('Fontes técnicas: queda para o catálogo local')
 def _():
     home_tab('Painel')
@@ -657,6 +639,24 @@ def _():
     sh(f"am start -a android.intent.action.VIEW -d 'osintradar-mobile://x?a={'%C3' * 400}' {PKG}")
     time.sleep(3)
     assert PKG in focused(), 'o app caiu com um link malformado'
+
+
+@step('Botão que abre o site de cada API')
+def _():
+    network(True)
+    for name in ('Gemini', 'Busca do Google', 'Cloud Vision', 'Brave Search'):
+        open_api(name)
+        tap('^Abrir o site e gerar a chave$')
+        end = time.time() + 20
+        while PKG in focused().split('mCurrentFocus')[-1]:
+            assert time.time() < end, f'{name}: o navegador não abriu'
+            time.sleep(1)
+        sh('am force-stop org.chromium.webview_shell; am force-stop com.android.chrome')
+        start()
+        time.sleep(1.5)
+        sh('input keyevent 4')
+        time.sleep(1)
+    network(False)
 
 
 @step('Sem falhas nativas e sem telemetria do ML Kit', full=False)
