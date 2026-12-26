@@ -1,0 +1,57 @@
+name: Emulador
+# Roda depois de cada compilação e, sozinho, quando só os testes mudam: aí usa o último APK compilado.
+on:
+  workflow_call:
+    inputs: { tag: { type: string, required: true } }
+  push:
+    branches: [main]
+    paths: ['tests/e2e/**', '.github/workflows/emulador.yml']
+permissions: { contents: write }
+env: { GH_TOKEN: "${{ github.token }}" }
+
+jobs:
+  emulador:
+    runs-on: ubuntu-latest
+    timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # Imagem sem Google Play: prova que o app não depende dele. As outras só conferem abertura e fluxo básico.
+          - { api: 34, target: default, mode: full }
+          - { api: 26, target: default, mode: smoke }
+          - { api: 36, target: google_apis_ps16k, mode: smoke }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixar o APK universal
+        run: |
+          tag="${{ inputs.tag }}"
+          for t in $([ -n "$tag" ] && echo "$tag" || gh release list --limit 30 --json tagName --jq '.[].tagName|select(startswith("ci-"))'); do
+            gh release download "$t" --dir saida --pattern app-universal-release-unsigned.apk --pattern ferramentas.zip && echo "TAG=$t" >> "$GITHUB_ENV" && break
+          done
+          unzip -q saida/ferramentas.zip -d saida/ferramentas
+      - name: Assinar só para o teste
+        run: |
+          keytool -genkeypair -noprompt -keystore teste.jks -storepass teste123 -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=Teste
+          java -jar saida/ferramentas/apksigner.jar sign --ks teste.jks --ks-pass pass:teste123 --out teste.apk saida/app-universal-release-unsigned.apk
+          pip install --quiet pillow && sudo apt-get install -y -qq poppler-utils > /dev/null
+      - name: Aceleração
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: ${{ matrix.target }}
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
+          script: python3 tests/e2e/run.py teste.apk ${{ matrix.mode }} resultado
+      - name: Guardar resultados
+        if: always()
+        run: |
+          [ -d resultado ] || exit 0
+          zip -qr "emulador-api${{ matrix.api }}.zip" resultado
+          gh release upload "$TAG" --clobber "emulador-api${{ matrix.api }}.zip"

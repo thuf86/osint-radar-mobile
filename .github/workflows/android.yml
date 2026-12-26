@@ -1,11 +1,24 @@
 name: Android
 on:
-  push: { branches: [main] }
+  push:
+    branches: [main]
+    paths-ignore: ['tests/e2e/**', '.github/workflows/emulador.yml', '**.md', 'docs/**']
   workflow_dispatch:
-permissions: { contents: read }
+permissions: { contents: write }
 concurrency: { group: android, cancel-in-progress: true }
 
+# Os APKs passam entre as máquinas como rascunho de release, que não usa a cota de armazenamento do Actions.
+env:
+  GH_TOKEN: ${{ github.token }}
+  TAG: ci-${{ github.run_id }}
+
 jobs:
+  rascunho:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: gh release view "$TAG" -R "$GITHUB_REPOSITORY" > /dev/null 2>&1 || gh release create "$TAG" -R "$GITHUB_REPOSITORY" --draft --title "Compilação ${{ github.run_id }}" --notes "APKs sem assinatura, gerados de ${{ github.sha }}"
+
   verificar:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -22,9 +35,11 @@ jobs:
 
   # Uma máquina por arquitetura: as três juntas não cabem no disco de uma só.
   build:
+    needs: rascunho
     runs-on: ubuntu-latest
     timeout-minutes: 90
     strategy:
+      fail-fast: false
       matrix:
         abi: [arm64-v8a, armeabi-v7a, x86_64]
     steps:
@@ -55,14 +70,10 @@ jobs:
           ./gradlew :app:assembleRelease --stacktrace
           -PreactNativeArchitectures=${{ matrix.abi }}
           "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g"
-      - name: Reunir
-        if: always()
+      - name: Guardar
         run: |
           df -h /
-          mkdir -p saida
-          cp android/app/build/outputs/apk/release/app-${{ matrix.abi }}-release-unsigned.apk saida/
-      - uses: actions/upload-artifact@v4
-        with: { name: "abi-${{ matrix.abi }}", path: saida, if-no-files-found: error, compression-level: 0 }
+          gh release upload "$TAG" --clobber android/app/build/outputs/apk/release/app-${{ matrix.abi }}-release-unsigned.apk
 
   universal:
     needs: build
@@ -70,8 +81,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { pattern: "abi-*", merge-multiple: true, path: saida }
+      - run: gh release download "$TAG" --dir saida --pattern "*-unsigned.apk"
       - name: APK universal e ferramentas de assinatura
         run: |
           bt="$ANDROID_HOME/build-tools/36.0.0"
@@ -80,46 +90,12 @@ jobs:
           python3 ../scripts/merge-universal.py junto.apk app-arm64-v8a-release-unsigned.apk app-armeabi-v7a-release-unsigned.apk app-x86_64-release-unsigned.apk
           "$bt/zipalign" -P 16 -f 4 junto.apk app-universal-release-unsigned.apk && rm junto.apk
           for a in *.apk; do "$bt/zipalign" -c -P 16 4 "$a" && echo "$a alinhado"; done
-          mkdir ferramentas && cp "$bt/lib/apksigner.jar" "$bt/zipalign" "$bt/aapt2" ferramentas/
+          cp "$bt/lib/apksigner.jar" "$bt/zipalign" "$bt/aapt2" .
+          zip -q ferramentas.zip apksigner.jar zipalign aapt2
           sha256sum *.apk | tee SHA256.txt; ls -la
-      - uses: actions/upload-artifact@v4
-        with: { name: apk, path: saida, if-no-files-found: error, compression-level: 0 }
+          gh release upload "$TAG" --clobber app-universal-release-unsigned.apk ferramentas.zip SHA256.txt
 
   emulador:
     needs: universal
-    runs-on: ubuntu-latest
-    timeout-minutes: 50
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # Imagem sem Google Play: prova que o app não depende dele. As outras só conferem abertura e fluxo básico.
-          - { api: 34, target: default, mode: full }
-          - { api: 26, target: default, mode: smoke }
-          - { api: 36, target: google_apis_ps16k, mode: smoke }
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with: { name: apk, path: saida }
-      - name: Assinar só para o teste
-        run: |
-          keytool -genkeypair -noprompt -keystore teste.jks -storepass teste123 -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=Teste
-          java -jar saida/ferramentas/apksigner.jar sign --ks teste.jks --ks-pass pass:teste123 --out teste.apk saida/app-universal-release-unsigned.apk
-          pip install --quiet pillow && sudo apt-get install -y -qq poppler-utils > /dev/null
-      - name: Aceleração
-        run: |
-          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
-          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - uses: reactivecircus/android-emulator-runner@v2
-        with:
-          api-level: ${{ matrix.api }}
-          target: ${{ matrix.target }}
-          arch: x86_64
-          profile: pixel_6
-          ram-size: 3072M
-          disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
-          script: python3 tests/e2e/run.py teste.apk ${{ matrix.mode }} resultado
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: "emulador-api${{ matrix.api }}", path: resultado, if-no-files-found: warn }
+    uses: ./.github/workflows/emulador.yml
+    with: { tag: "ci-${{ github.run_id }}" }
