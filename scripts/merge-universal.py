@@ -11,8 +11,11 @@ out, base, *others = sys.argv[1:]
 
 
 def resources(z):
-    """O React Native grava o IP da máquina que compilou, usado só em desenvolvimento."""
-    return re.sub(rb'(?<=[\x07-\x0f])10\.\d{1,3}\.\d{1,3}\.\d{1,3}(?=\x00)', b'<ip>', z.read('resources.arsc'))
+    """Textos dos recursos, na ordem. O React Native grava neles o IP da máquina que compilou, usado só em
+    desenvolvimento; como o tamanho dele varia, os bytes mudam de posição mesmo em compilações iguais."""
+    data = z.read('resources.arsc')
+    texts = re.findall(rb'[\x20-\x7e\x80-\xff]{3,}', data)
+    return [b'<ip>' if re.fullmatch(rb'10(\.\d{1,3}){3}', t) else t for t in texts if len(t) > 6]
 
 
 with zipfile.ZipFile(out, 'w') as z, zipfile.ZipFile(base) as b:
