@@ -216,6 +216,9 @@ adb('wait-for-device')
 adb('root'); time.sleep(3); adb('wait-for-device')
 ROOT = 'uid=0' in sh('id')
 sh('settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent 82; settings put secure show_ime_with_hard_keyboard 0; settings put global hide_error_dialogs 1')
+if MODE == 'animado':  # Como em um celular comum: as animações do sistema ficam ligadas.
+    sh('settings put global window_animation_scale 1; settings put global transition_animation_scale 1; settings put global animator_duration_scale 1')
+    time.sleep(2)
 if MODE == 'smoke':
     time.sleep(60)  # O sistema ainda termina de iniciar em máquinas lentas.
 print('Android', sh('getprop ro.build.version.release').strip(), 'página', sh('getconf PAGE_SIZE').strip(), 'root', ROOT, flush=True)
@@ -245,6 +248,9 @@ def _():
     tap('^Segurança$')
     tap('^Li e aceito')
     tap('^Continuar$')
+    for i in range(3):
+        shot(f'apos-continuar-{i}')
+        time.sleep(0.7)
     wait('Modo independente')
     shot('painel')
 
