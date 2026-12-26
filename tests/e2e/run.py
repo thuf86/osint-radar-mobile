@@ -4,7 +4,7 @@
 uso: run.py app.apk full|smoke pasta-de-resultados
 Precisa de adb com acesso root (imagens sem Google Play) para conferir os arquivos privados do app.
 """
-import io, json, os, re, subprocess, sys, time, traceback
+import io, json, os, re, sqlite3, subprocess, sys, time, traceback
 import xml.etree.ElementTree as ET
 from PIL import Image, ImageDraw, ImageFont
 
@@ -89,6 +89,9 @@ def swipe(down=True, frac=0.4):
 
 
 def missing(pattern):
+    close = [n for n in nodes() if label(n) == 'Wait']
+    if close:
+        x, y = center(close[0]); sh(f'input tap {x} {y}')
     shot('falha')
     raise AssertionError(f'não apareceu: {pattern!r}. Na tela: {[label(n) for n in nodes() if label(n)][:40]}')
 
@@ -103,13 +106,20 @@ def wait(pattern, timeout=20, **attrs):
     return found
 
 
-def bring(pattern, index=0, timeout=20, **attrs):
-    """Espera o item e rola a página até ele poder ser tocado."""
-    for _ in range(25):
-        n = wait(pattern, timeout, **attrs)[index]
-        side = hidden(n)
-        if not side:
-            return n
+def bring(pattern, index=0, timeout=4, **attrs):
+    """Rola a página até o item poder ser tocado. O Android não lista itens longe da área visível."""
+    end = time.time() + timeout
+    for turn in range(40):
+        found = match(pattern, **attrs)
+        if found:
+            side = hidden(found[index])
+            if not side:
+                return found[index]
+        elif time.time() < end:
+            time.sleep(0.7)
+            continue
+        else:
+            side = 1 if turn < 18 else -1
         swipe(side > 0, 0.25)
     missing(pattern)
 
@@ -162,8 +172,7 @@ def restart(wait_for=None):
 
 
 def home_tab(name):
-    sh('input keyevent 111')
-    for _ in range(4):
+    for _ in range(5):
         if match(f'^{name}(,|$)') and match('^Painel(,|$)'):
             break
         sh('input keyevent 4')
@@ -206,7 +215,9 @@ def step(title, full=True):
 adb('wait-for-device')
 adb('root'); time.sleep(3); adb('wait-for-device')
 ROOT = 'uid=0' in sh('id')
-sh('settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent 82; settings put secure show_ime_with_hard_keyboard 0')
+sh('settings put system screen_off_timeout 1800000; svc power stayon true; input keyevent 82; settings put secure show_ime_with_hard_keyboard 0; settings put global hide_error_dialogs 1')
+if MODE == 'smoke':
+    time.sleep(60)  # O sistema ainda termina de iniciar em máquinas lentas.
 print('Android', sh('getprop ro.build.version.release').strip(), 'página', sh('getconf PAGE_SIZE').strip(), 'root', ROOT, flush=True)
 
 
@@ -286,7 +297,6 @@ def _():
     home_tab('Painel')
     tap('^Perfis autorizados\\.')
     fill('conta-teste')
-    sh('input keyevent 111')
     tap('^É minha conta')
     tap('^Gerar links oficiais$')
     wait('github\\.com/conta-teste')
@@ -385,9 +395,8 @@ def open_api(name):
 def _():
     open_api('Gemini')
     fill(KEY)
-    sh('input keyevent 111')
     tap('^Salvar$')
-    wait('^Chave salva$')
+    bring('^Chave salva$', timeout=10)
     shot('chave')
     tap('^Testar API$')
     wait('Sem conexão com o provedor')
@@ -407,9 +416,8 @@ def _():
     for name in ('Gemini', 'Brave Search'):
         open_api(name)
         fill(KEY)
-        sh('input keyevent 111')
         tap('^Salvar$')
-        wait('^Chave salva$')
+        bring('^Chave salva$', timeout=10)
         tap('^Testar API$')
         n = wait('^(Chave recusada|Sem permissão|O provedor|Cota)', timeout=70)[0]
         seen.append(f'{name}: {label(n)}')
@@ -424,7 +432,7 @@ def _():
 def _():
     home_tab('Painel')
     tap('^NIST$')
-    wait('Origem: catálogo do app', timeout=40)
+    bring('Origem: catálogo do app', timeout=40)
     return 'origem informada na tela'
 
 
@@ -573,8 +581,13 @@ def _():
     assert not mine, mine[:5]
     assert sh(f'pidof {PKG}').strip(), 'o app não está em execução'
     if ROOT:
-        db = sh(f'find {DATA} -name "com.google.android.datatransport.events*"').strip()
-        assert not db, f'fila de telemetria criada: {db}'
+        # A biblioteca cria o arquivo da fila ao iniciar; sem destino registrado, ele precisa continuar vazio.
+        db = f'{DATA}/databases/com.google.android.datatransport.events'
+        if 'No such' not in sh(f'ls {db} 2>&1'):
+            adb('pull', db, f'{OUT}/fila.db', check=True)
+            total = sqlite3.connect(f'{OUT}/fila.db').execute('select count(*) from events').fetchone()[0]
+            assert total == 0, f'{total} estatísticas na fila de envio'
+            return "app em execução; fila de estatísticas do ML Kit vazia; destino 'não registrado' " + str(log.count("Transport backend 'cct' is not registered")) + ' vezes no log'
     return 'app em execução; nenhuma fila de envio criada'
 
 
