@@ -1,0 +1,11 @@
+node_modules/
+.expo/
+dist/
+android/
+ios/
+build/
+credentials/
+*.keystore
+*.jks
+.env*
+!.env.example

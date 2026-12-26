@@ -1,0 +1,52 @@
+import { router } from 'expo-router';
+import { useState } from 'react';
+import { View } from 'react-native';
+import { Button } from '@/components/Button';
+import { Checkbox } from '@/components/Checkbox';
+import { Choice } from '@/components/Choice';
+import { Radar } from '@/components/Radar';
+import { Screen } from '@/components/Screen';
+import { Txt } from '@/components/Txt';
+import { useT } from '@/i18n';
+import { TERMS_VERSION } from '@/i18n/legal';
+import { PURPOSES, type Purpose } from '@/services/types';
+import { useSettings, type Lang } from '@/store/settings';
+
+export default function WelcomeScreen() {
+  const t = useT();
+  const { lang, set } = useSettings();
+  const [accepted, setAccepted] = useState(false);
+  const [purpose, setPurpose] = useState<Purpose | null>(null);
+  const ready = accepted && purpose !== null;
+
+  return (
+    <Screen compact
+      footer={
+        <>
+          {ready ? null : <Txt size="caption" tone="muted" className="text-center">{t.welcome.mustAccept}</Txt>}
+          <Button label={t.common.continue} disabled={!ready} onPress={() => set({ acceptedTerms: TERMS_VERSION, purpose })} />
+        </>
+      }
+    >
+      <View className="flex-row items-start justify-between pt-3">
+        <Radar size={116} active />
+        <View className="w-32">
+          <Choice<Lang> hideLabel label={t.settings.language} value={lang} onChange={(v) => set({ lang: v })} options={[{ value: 'pt', label: 'PT' }, { value: 'en', label: 'EN' }]} />
+        </View>
+      </View>
+      <View className="gap-3">
+        <Txt heading size="display" weight="bold">{t.welcome.title}</Txt>
+        <Txt tone="muted">{t.welcome.intro}</Txt>
+      </View>
+      <View className="gap-3 border-l-2 border-warn pl-4">
+        {t.welcome.rules.map((rule) => <Txt key={rule}>{rule}</Txt>)}
+      </View>
+      <View className="-ml-5 items-start">
+        <Button variant="ghost" label={t.welcome.readMore} onPress={() => router.push('/ethics')} />
+        <Button variant="ghost" label={t.welcome.readPrivacy} onPress={() => router.push('/privacy')} />
+      </View>
+      <Choice label={t.welcome.purpose} value={purpose} onChange={setPurpose} options={PURPOSES.map((p) => ({ value: p, label: t.purpose[p] }))} />
+      <Checkbox label={t.welcome.accept} checked={accepted} onChange={setAccepted} />
+    </Screen>
+  );
+}
