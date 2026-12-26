@@ -202,7 +202,7 @@ def focused():
 
 def step(title, full=True):
     def deco(fn):
-        if full and MODE != 'full':
+        if (full and MODE != 'full') or MODE == 'animado':
             return fn
         t = time.time()
         try:
@@ -275,10 +275,6 @@ def animated_flow():
     json.dump({'continuar_troca_de_tela': entered, 'salvar_confirma': saved}, open(f'{OUT}/resultados.json', 'w'), indent=1)
     print('continuar', entered, 'salvar', saved, flush=True)
     sys.exit(0 if entered and saved else 1)
-
-
-if MODE == 'animado':
-    animated_flow()
 
 
 @step('Instalação do APK de release', full=False)
@@ -452,6 +448,10 @@ def _():
 def open_api(name):
     home_tab('Ajustes')
     tap(f'^{name}(\\.|$)')
+
+
+if MODE == 'animado':
+    animated_flow()
 
 
 @step('Chave de API: gravação cifrada, fora do log')

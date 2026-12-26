@@ -50,7 +50,7 @@ jobs:
         include:
           - { api: 34, target: default, mode: animado, apk: ci-51896219872 }
           - { api: 34, target: default, mode: animado, apk: ci-51902898062 }
-          - { api: 26, target: default, mode: smoke, apk: ci-51902898062 }
+          - { api: 34, target: default, mode: full, apk: ci-51902898062 }
           # Imagem sem Google Play: prova que o app não depende dele. As outras só conferem abertura e fluxo básico.
     steps:
       - uses: actions/checkout@v4
