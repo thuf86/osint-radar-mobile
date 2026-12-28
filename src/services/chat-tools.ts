@@ -66,7 +66,7 @@ async function web(query: string, c: ToolContext): Promise<ToolResult> {
     const sources = await wikipedia(query, c.lang);
     return { tool: 'web', target: query, origin: c.t.tools.wikipedia, status: sources.length ? 'ok' : 'empty', rows: [], sources, note: reason ?? c.t.tools.wikipediaNote };
   } catch (e) {
-    return failed('web', query, c.t.tools.wikipedia, reason ?? c.t.apis.reasons[e instanceof ProviderError ? e.code : 'UNKNOWN']);
+    return failed('web', query, c.t.tools.wikipedia, [reason, `${c.t.tools.wikipedia}: ${c.t.apis.reasons[e instanceof ProviderError ? e.code : 'UNKNOWN']}`].filter(Boolean).join(' '));
   }
 }
 

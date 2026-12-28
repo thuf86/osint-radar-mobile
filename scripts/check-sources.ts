@@ -15,3 +15,7 @@ for (const url of ['https://brasilapi.com.br/api/cnpj/v1/00000000000191', 'https
   const r = await fetch(url).catch((e: unknown) => String(e));
   console.log('http', url, typeof r === 'string' ? r : `${r.status} ${(await r.text()).replace(/\s+/g, ' ').slice(0, 160)}`);
 }
+for (const agent of ['okhttp/4.12.0', 'OSINTRadarMobile/1.1 (Android; com.osintradar.mobile.independent)']) {
+  const r = await fetch('https://pt.wikipedia.org/w/api.php?action=query&format=json&list=search&srsearch=dns', { headers: { 'user-agent': agent } });
+  console.log('http wikipedia', agent, r.status, (await r.text()).slice(0, 160));
+}

@@ -204,7 +204,7 @@ def focused():
 
 def step(title, full=True):
     def deco(fn):
-        if (full and MODE != 'full') or MODE == 'animado':
+        if (full and MODE != 'full') or MODE in ('animado', 'atualiza'):
             return fn
         t = time.time()
         try:
@@ -453,6 +453,52 @@ def open_api(name):
     tap(f'^{name}(\\.|$)')
 
 
+def upgrade_flow():
+    """Instala a 1.0.0, ativa o histórico cifrado, instala esta versão por cima e confere se nada se perdeu."""
+    adb('install', 'antiga.apk', timeout=240, check=True)
+    network(False)
+    start('Pesquisa em fontes abertas', 180)
+    tap('^Todas$'); tap('^Li e aceito'); tap('^Continuar$')
+    wait('Modo independente')
+
+    def old_tab(name):
+        x, y = center(next(n for n in match(f'^{name}(,|$)') if center(n)[1] > size()[1] * 0.85))
+        touch(x, y); time.sleep(1.5)
+    old_tab('Ajustes')
+    bring('^Histórico cifrado')
+    x, y = center(match('^Histórico cifrado$', checkable='true')[0])
+    touch(x, y); time.sleep(3)
+    shot('antiga-ajustes')
+    old_tab('Painel')
+    tap('^Analisar telefone\\.')
+    fill('+55 65 99999-9999')
+    tap('^Analisar telefone$', index=-1)
+    wait('^Brasil$')
+    time.sleep(2)
+    out = adb('install', '-r', APK, timeout=240)
+    assert 'Success' in out, out
+    start()
+    # As condições mudaram: o aceite é pedido de novo, com as finalidades já marcadas.
+    wait('Pesquisa em fontes abertas', timeout=90)
+    tap('^Li e aceito'); tap('^Continuar$')
+    wait('Pergunte ou peça')
+    home_tab('Histórico')
+    bring('oculto', timeout=20)
+    shot('nova-historico')
+    results.append({'teste': 'Atualização da 1.0.0 para esta versão', 'resultado': 'aprovado', 'detalhe': 'histórico cifrado e ajustes mantidos'})
+    json.dump(results, open(f'{OUT}/resultados.json', 'w'), ensure_ascii=False, indent=1)
+    print(results, flush=True)
+    sys.exit(0)
+
+
+if MODE == 'atualiza':
+    try:
+        upgrade_flow()
+    except Exception:
+        shot('erro')
+        open(f'{OUT}/logcat.txt', 'w').write(adb('logcat', '-d', timeout=120))
+        print([label(n) for n in nodes() if label(n)])
+        raise
 if MODE == 'animado':
     animated_flow()
 
@@ -607,8 +653,10 @@ def _():
     tap('^Modelos no aparelho')
     bring('^Não cabe na memória$')
     shot('modelos')
-    tap('^Qwen 3\\.5 0\\.8B\\. ')
-    bring('^Q4_K_M, ', timeout=40)
+    tap('^Qwen 3\\.5 0\\.8B Huihui\\. ')
+    wait('^Q4_K_M, ', timeout=40)
+    wait('^Sem censura\\. ')
+    bring('^Q4_K_M, ')
     shot('versoes')
     chosen = [label(n) for n in nodes() if n.get('checked') == 'true' or n.get('selected') == 'true']
     tap('^Permitir dados móveis')
@@ -699,7 +747,7 @@ def _():
 def _():
     home_tab('Ajustes')
     tap('^Modelos no aparelho')
-    tap('^Qwen 3\\.5 0\\.8B\\. Q')
+    tap('^Qwen 3\\.5 0\\.8B Huihui\\. Q')
     tap('^Apagar modelo$')
     wait('^Modelo apagado$')
     assert '.gguf' not in sh(f'ls /sdcard/Android/data/{PKG}/files/models/')

@@ -192,7 +192,9 @@ export async function wikipedia(query: string, lang: 'pt' | 'en'): Promise<ToolR
     action: 'query', format: 'json', origin: '*', generator: 'search', gsrsearch: query, gsrlimit: '4',
     prop: 'extracts|info', exintro: '1', explaintext: '1', exlimit: '4', exchars: '700', inprop: 'url',
   });
-  const r = await request<{ query?: { pages?: Record<string, { index: number; title: string; fullurl: string; extract?: string }> } }>(`https://${lang}.wikipedia.org/w/api.php?${q.toString()}`, {}, 15_000);
+  const r = await request<{ query?: { pages?: Record<string, { index: number; title: string; fullurl: string; extract?: string }> } }>(`https://${lang}.wikipedia.org/w/api.php?${q.toString()}`,
+    // A Wikimedia recusa o nome genérico da biblioteca de rede do Android e pede que o app se identifique.
+    { headers: { 'User-Agent': 'OSINTRadarMobile/1.1 (Android; com.osintradar.mobile.independent)' } }, 15_000);
   return Object.values(r.query?.pages ?? {}).sort((a, b) => a.index - b.index).map((p) => link(p.title, p.fullurl, plain(p.extract ?? '')));
 }
 
