@@ -36,7 +36,7 @@ npm ci --include=dev --no-audit --no-fund
 npm run typecheck
 npm test
 CI=1 npx expo prebuild --platform android --clean --no-install
-(cd android && NODE_ENV=production ./gradlew ":app:$task" --no-daemon -PreactNativeArchitectures="${ABIS:-arm64-v8a,armeabi-v7a,x86_64}")
+(cd android && NODE_ENV=production ./gradlew ":app:$task" --no-daemon -PreactNativeArchitectures="${ABIS:-arm64-v8a,x86_64}")
 
 mkdir -p build
 version="$(node -p "require('./app.json').expo.version")"

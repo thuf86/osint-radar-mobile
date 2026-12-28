@@ -34,7 +34,7 @@ export default function DashboardScreen() {
   const recent = useHistory((s) => s.items).slice(0, 3);
 
   return (
-    <Screen tab title="OSINT Radar Mobile" onRefresh={() => void status.refetch()} refreshing={status.isRefetching}>
+    <Screen tab title={t.tabs.dashboard} onRefresh={() => void status.refetch()} refreshing={status.isRefetching}>
       <Card className="gap-2">
         <View className="flex-row items-center justify-between">
           <Txt weight="semibold">{t.dashboard.mode}</Txt>

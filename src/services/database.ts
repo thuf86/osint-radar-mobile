@@ -1,6 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import * as SQLite from 'expo-sqlite';
 import { secure } from './secure';
+import type { Conversation } from './chat-types';
 import type { AnalysisResult } from './types';
 
 const NAME = 'radar-history.db';
@@ -28,7 +29,7 @@ async function open(): Promise<SQLite.SQLiteDatabase> {
     // SQLite comum ignora PRAGMA key em silêncio e gravaria tudo em texto puro.
     const cipher = await d.getFirstAsync<{ cipher_version: string }>('PRAGMA cipher_version;');
     if (!cipher?.cipher_version) throw new Error('SQLCIPHER_UNAVAILABLE');
-    await d.execAsync('PRAGMA secure_delete = ON; CREATE TABLE IF NOT EXISTS history(id TEXT PRIMARY KEY, created TEXT NOT NULL, payload TEXT NOT NULL);');
+    await d.execAsync('PRAGMA secure_delete = ON; CREATE TABLE IF NOT EXISTS history(id TEXT PRIMARY KEY, created TEXT NOT NULL, payload TEXT NOT NULL); CREATE TABLE IF NOT EXISTS chats(id TEXT PRIMARY KEY, created TEXT NOT NULL, payload TEXT NOT NULL);');
     return d;
   } catch (e) {
     await d.closeAsync();
@@ -39,18 +40,32 @@ async function open(): Promise<SQLite.SQLiteDatabase> {
 const database = (): Promise<SQLite.SQLiteDatabase> =>
   (db ??= open().catch((e: unknown) => { db = undefined; throw e; }));
 
-export async function loadHistory(): Promise<AnalysisResult[]> {
+type Table = 'history' | 'chats';
+
+async function load<T>(table: Table): Promise<T[]> {
   const d = await database();
-  const rows = await d.getAllAsync<{ payload: string }>('SELECT payload FROM history ORDER BY created DESC LIMIT ?', LIMIT);
+  const rows = await d.getAllAsync<{ payload: string }>(`SELECT payload FROM ${table} ORDER BY created DESC LIMIT ?`, LIMIT);
   return rows.flatMap((r) => {
-    try { return [JSON.parse(r.payload) as AnalysisResult]; } catch { return []; }
+    try { return [JSON.parse(r.payload) as T]; } catch { return []; }
   });
 }
 
-export async function saveHistory(r: AnalysisResult): Promise<void> {
+async function save(table: Table, id: string, date: string, value: unknown): Promise<void> {
   const d = await database();
-  await d.runAsync('INSERT OR REPLACE INTO history VALUES (?,?,?)', r.id, r.createdAt, JSON.stringify(r));
-  await d.runAsync('DELETE FROM history WHERE id NOT IN (SELECT id FROM history ORDER BY created DESC LIMIT ?)', LIMIT);
+  await d.runAsync(`INSERT OR REPLACE INTO ${table} VALUES (?,?,?)`, id, date, JSON.stringify(value));
+  await d.runAsync(`DELETE FROM ${table} WHERE id NOT IN (SELECT id FROM ${table} ORDER BY created DESC LIMIT ?)`, LIMIT);
+}
+
+export const loadHistory = (): Promise<AnalysisResult[]> => load('history');
+export const saveHistory = (r: AnalysisResult): Promise<void> => save('history', r.id, r.createdAt, r);
+export const loadChats = (): Promise<Conversation[]> => load('chats');
+export const saveChat = (c: Conversation): Promise<void> => save('chats', c.id, c.updatedAt, c);
+export async function removeChat(id: string): Promise<void> { await (await database()).runAsync('DELETE FROM chats WHERE id = ?', id); }
+
+/** Apaga só uma das listas quando a outra continua em uso; sem nenhuma, some o arquivo inteiro e a chave. */
+export async function forget(table: Table, keepOther: boolean): Promise<void> {
+  if (!keepOther) return wipeHistory();
+  await (await database()).execAsync(`DELETE FROM ${table};`);
 }
 
 export async function wipeHistory(): Promise<void> {

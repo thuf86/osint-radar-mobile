@@ -1,6 +1,6 @@
 {
   "name": "osint-radar-mobile",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "private": true,
   "license": "UNLICENSED",
   "main": "expo-router/entry",
@@ -15,7 +15,7 @@
     "web": "expo start --web",
     "build:web": "expo export --platform web",
     "build:apk:windows": "powershell.exe -NoProfile -ExecutionPolicy Bypass -File scripts/build-apk.ps1",
-    "postinstall": "node scripts/patch-ocr.cjs"
+    "postinstall": "node scripts/patch-native.cjs"
   },
   "dependencies": {
     "@expo-google-fonts/ibm-plex-mono": "^0.4.2",
@@ -25,6 +25,7 @@
     "@tanstack/react-query": "^5.108.9",
     "decode-uri-component": "file:vendor/decode-uri-component",
     "expo": "~57.0.34",
+    "expo-clipboard": "~57.0.2",
     "expo-constants": "~57.0.25",
     "expo-crypto": "~57.0.4",
     "expo-file-system": "~57.0.7",
@@ -43,6 +44,7 @@
     "expo-system-ui": "~57.0.4",
     "expo-text-extractor": "2.0.0",
     "libphonenumber-js": "^1.13.19",
+    "llama.rn": "^0.13.1",
     "lucide-react-native": "^1.96.0",
     "nativewind": "^4.2.7",
     "react": "19.2.3",

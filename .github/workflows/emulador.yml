@@ -22,8 +22,8 @@ jobs:
           tag="${{ inputs.tag }}"
           for t in $([ -n "$tag" ] && echo "$tag" || gh release list --limit 30 --json tagName --jq '.[].tagName|select(startswith("ci-"))'); do
             rm -rf saida
-            gh release download "$t" --dir saida --pattern "app-arm64-v8a-*" --pattern "app-armeabi-v7a-*" --pattern "app-x86_64-*" || continue
-            [ "$(ls saida | wc -l)" = 3 ] && echo "tag=$t" >> "$GITHUB_OUTPUT" && exit 0
+            gh release download "$t" --dir saida --pattern "app-arm64-v8a-*" --pattern "app-x86_64-*" || continue
+            [ "$(ls saida | wc -l)" = 2 ] && echo "tag=$t" >> "$GITHUB_OUTPUT" && exit 0
           done
           echo "nenhuma compilação completa encontrada"; exit 1
       - name: APK universal e ferramentas de assinatura
@@ -31,7 +31,7 @@ jobs:
           bt="$ANDROID_HOME/build-tools/36.0.0"
           [ -d "$bt" ] || yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "build-tools;36.0.0" > /dev/null
           cd saida
-          python3 ../scripts/merge-universal.py junto.apk app-arm64-v8a-release-unsigned.apk app-armeabi-v7a-release-unsigned.apk app-x86_64-release-unsigned.apk
+          python3 ../scripts/merge-universal.py junto.apk app-arm64-v8a-release-unsigned.apk app-x86_64-release-unsigned.apk
           "$bt/zipalign" -P 16 -f 4 junto.apk app-universal-release-unsigned.apk && rm junto.apk
           for a in *.apk; do "$bt/zipalign" -c -P 16 4 "$a" && echo "$a alinhado"; done
           cp "$bt/lib/apksigner.jar" "$bt/zipalign" "$bt/aapt2" .
@@ -43,7 +43,7 @@ jobs:
     needs: universal
     env: { TAG: "${{ needs.universal.outputs.tag }}" }
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 80
     strategy:
       fail-fast: false
       matrix:
@@ -74,7 +74,9 @@ jobs:
           target: ${{ matrix.target }}
           arch: x86_64
           profile: pixel_6
-          ram-size: 3072M
+          ram-size: 4096M
+          disk-size: 8192M
+          cores: 4
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back emulated
           script: python3 tests/e2e/run.py teste.apk ${{ matrix.mode }} resultado

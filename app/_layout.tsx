@@ -9,11 +9,15 @@ import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { useEffect } from 'react';
+import { AppState } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { LockGate } from '@/components/LockGate';
 import { ToastHost } from '@/components/Toast';
 import { TERMS_VERSION } from '@/i18n/legal';
+import { useChat } from '@/store/chat';
 import { useHistory } from '@/store/history';
+import { useModels } from '@/store/models';
+import { releaseModel } from '@/services/llm';
 import { clearTempFiles } from '@/services/temp-files';
 import { useSettings } from '@/store/settings';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
@@ -36,7 +40,15 @@ export default function RootLayout() {
   useEffect(() => {
     clearTempFiles();
   }, []);
-  useEffect(() => { if (hydrated) void useHistory.getState().restore(); }, [hydrated]);
+  useEffect(() => { if (hydrated) { void useHistory.getState().restore(); void useChat.getState().restore(); } }, [hydrated]);
+  useEffect(() => {
+    // A lista de modelos é conferida com os arquivos do aparelho depois que o armazenamento é lido.
+    const sync = () => { void useModels.getState().sync().catch(() => undefined); };
+    if (useModels.persist.hasHydrated()) sync();
+    const stop = useModels.persist.onFinishHydration(sync);
+    const memory = AppState.addEventListener('memoryWarning', () => { if (!useChat.getState().busy) void releaseModel(); });
+    return () => { stop(); memory.remove(); };
+  }, []);
   useEffect(() => { if (ready) void SplashScreen.hideAsync(); }, [ready]);
   if (!ready) return null;
 
@@ -67,6 +79,8 @@ function Navigator() {
         <Stack.Screen name="analysis/username" />
         <Stack.Screen name="analysis/image" />
         <Stack.Screen name="result/[id]" />
+        <Stack.Screen name="models" />
+        <Stack.Screen name="prompts" />
       </Stack.Protected>
       <Stack.Protected guard={!accepted}>
         <Stack.Screen name="welcome" />

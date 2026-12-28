@@ -1,7 +1,7 @@
 # Build Android assinado no Windows PowerShell 5.1 e PowerShell 7.
 # Requer Node.js 22+, JDK 17/21 e Android SDK (Android Studio).
 [CmdletBinding()]
-param([ValidateSet('arm64-v8a','arm64-v8a,armeabi-v7a','arm64-v8a,armeabi-v7a,x86_64','x86_64')][string]$Architectures='arm64-v8a,armeabi-v7a,x86_64')
+param([ValidateSet('arm64-v8a','arm64-v8a,x86_64','x86_64')][string]$Architectures='arm64-v8a,x86_64')
 $ErrorActionPreference='Stop'
 Set-Location (Split-Path -Parent $PSScriptRoot)
 function Run([string]$Exe,[string[]]$Arguments) {

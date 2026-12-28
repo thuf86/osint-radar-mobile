@@ -4,6 +4,7 @@ import { pt, type Dictionary } from './pt';
 
 const dictionaries: Record<'pt' | 'en', Dictionary> = { pt, en };
 
+export const dictionary = (lang: 'pt' | 'en'): Dictionary => dictionaries[lang];
 export const useT = (): Dictionary => dictionaries[useSettings((s) => s.lang)];
 export const useLocale = (): string => (useSettings((s) => s.lang) === 'en' ? 'en-US' : 'pt-BR');
 

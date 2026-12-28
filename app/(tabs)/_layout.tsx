@@ -1,6 +1,6 @@
 import { Platform, useWindowDimensions } from 'react-native';
 import { Tabs } from 'expo-router';
-import { History, Radar, SlidersHorizontal } from '@/components/icons';
+import { History, MessageSquare, Radar, SlidersHorizontal } from '@/components/icons';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useT } from '@/i18n';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -24,7 +24,8 @@ export default function TabsLayout() {
         tabBarLabelStyle: { fontFamily: 'Plex-Medium', fontSize: 12 },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: t.tabs.dashboard, tabBarIcon: ({ color }) => <Radar size={23} color={color as string} /> }} />
+      <Tabs.Screen name="index" options={{ title: t.tabs.chat, tabBarIcon: ({ color }) => <MessageSquare size={23} color={color as string} /> }} />
+      <Tabs.Screen name="tools" options={{ title: t.tabs.dashboard, tabBarIcon: ({ color }) => <Radar size={23} color={color as string} /> }} />
       <Tabs.Screen name="history" options={{ title: t.tabs.history, tabBarIcon: ({ color }) => <History size={23} color={color as string} /> }} />
       <Tabs.Screen name="settings" options={{ title: t.tabs.settings, tabBarIcon: ({ color }) => <SlidersHorizontal size={23} color={color as string} /> }} />
     </Tabs>

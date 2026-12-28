@@ -43,3 +43,9 @@ test('traduções têm os mesmos marcadores {x}', () => {
   };
   walk(pt, en, 'i18n');
 });
+
+test('Markdown de modelos: código, tabela, divisória e link', () => {
+  assert.deepEqual(parseMarkdown('---\n```js\n**a** [1]\n```\n|A|B|\n|--|--|\n|1|2|\n[x](https://a.com) e [y](http://b.com)').map((b) => b.type), ['code', 'table', 'paragraph']);
+  assert.deepEqual(parseMarkdown('[x](https://a.com)'), [{ type: 'paragraph', content: [{ type: 'link', text: 'x', url: 'https://a.com' }] }]);
+  assert.deepEqual(parseMarkdown('```\naberto'), [{ type: 'code', text: 'aberto' }]);
+});

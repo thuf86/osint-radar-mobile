@@ -25,7 +25,7 @@ const COOLDOWN_MS = 5 * 60_000;
 const MAX_COOLDOWN_MS = 60 * 60_000;
 
 /** O Google responde 400 e a Brave 422 para chave inválida; só o corpo da resposta diferencia de um pedido malformado. */
-function codeFor(status: number, body: string): ProviderCode {
+export function codeFor(status: number, body: string): ProviderCode {
   if (status === 401 || /API_KEY_INVALID|SUBSCRIPTION_TOKEN_INVALID/.test(body)) return 'AUTH_INVALID';
   if (status === 403) return 'AUTH_FORBIDDEN';
   if (status === 404) return 'MODEL_NOT_FOUND';
@@ -34,7 +34,7 @@ function codeFor(status: number, body: string): ProviderCode {
   return status >= 500 ? 'SERVER_ERROR' : 'BAD_REQUEST';
 }
 
-function retryAfter(header: string | null, body: string): number {
+export function retryAfter(header: string | null, body: string): number {
   const seconds = Number(header ?? /"retryDelay"\s*:\s*"(\d+)(?:\.\d+)?s"/.exec(body)?.[1]);
   return Number.isFinite(seconds) && seconds > 0 ? seconds * 1000 : 0;
 }
@@ -125,7 +125,7 @@ export async function gemini(key: string, model: string, prompt: string, groundi
 }
 
 /** Tenta o modelo reserva uma única vez, e só quando o principal não existe (404) ou está fora do ar (503). Nunca após 429. */
-async function withFallback(primary: string, fallback: string, used: (m: string) => void, call: (model: string) => Promise<GeminiResult>): Promise<GeminiResult> {
+export async function withFallback<T extends { model: string }>(primary: string, fallback: string, used: (m: string) => void, call: (model: string) => Promise<T>): Promise<T> {
   const run = async (model: string) => {
     used(model);
     const result = await call(model);

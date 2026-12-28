@@ -1,3 +1,4 @@
+import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
 import { AnalysisForm } from '@/components/AnalysisForm';
 import { Checkbox } from '@/components/Checkbox';
@@ -9,7 +10,9 @@ export default function UsernameScreen() {
   const t = useT();
   const analysis = useAnalysis();
   const [authorized, setAuthorized] = useState(false);
-  const [username, setUsername] = useState('');
+  // Vem do chat, quando a mensagem traz um @perfil. A autorização continua sendo marcada aqui.
+  const { handle } = useLocalSearchParams<{ handle?: string }>();
+  const [username, setUsername] = useState((handle ?? '').slice(0, 40));
   const [error, setError] = useState<string>();
   return (
     <AnalysisForm

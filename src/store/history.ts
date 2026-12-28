@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { loadHistory, saveHistory, wipeHistory } from '../services/database';
+import { serialDatabase as serial } from '../services/db-queue';
+import { forget, loadHistory, saveHistory } from '../services/database';
 import { redact } from '../services/local';
 import { clearTempFiles } from '../services/temp-files';
 import type { AnalysisResult } from '../services/types';
@@ -13,14 +14,6 @@ interface HistoryState {
   add: (r: AnalysisResult) => Promise<void>;
   restore: () => Promise<void>;
   clear: () => Promise<void>;
-}
-
-/** Uma operação de banco por vez, para uma gravação nunca cruzar com a exclusão. */
-let queue: Promise<void> = Promise.resolve();
-function serial(fn: () => Promise<void>): Promise<void> {
-  const next = queue.then(fn);
-  queue = next.catch(() => {});
-  return next;
 }
 
 export const useHistory = create<HistoryState>()((set) => ({
@@ -44,7 +37,7 @@ export const useHistory = create<HistoryState>()((set) => ({
     clearTempFiles();
     set({ items: [] });
     try {
-      await serial(wipeHistory);
+      await serial(() => forget('history', useSettings.getState().persistChats));
       set({ fault: false });
     } catch (e) {
       set({ fault: true });

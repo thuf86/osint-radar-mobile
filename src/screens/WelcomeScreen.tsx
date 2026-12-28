@@ -15,9 +15,9 @@ import { useSettings, type Lang } from '@/store/settings';
 
 export default function WelcomeScreen() {
   const t = useT();
-  const { lang, set } = useSettings();
+  const { lang, set, purposes: saved } = useSettings();
   const [accepted, setAccepted] = useState(false);
-  const [purposes, setPurposes] = useState<Purpose[]>([]);
+  const [purposes, setPurposes] = useState<Purpose[]>(saved);
   const ready = accepted && purposes.length > 0;
 
   return (

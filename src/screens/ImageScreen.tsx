@@ -1,4 +1,3 @@
-import * as ImagePicker from 'expo-image-picker';
 import { useEffect, useState } from 'react';
 import { Image, View } from 'react-native';
 import { AnalysisForm } from '@/components/AnalysisForm';
@@ -9,12 +8,9 @@ import { Radar } from '@/components/Radar';
 import { Txt } from '@/components/Txt';
 import { useAnalysis, useStatus } from '@/hooks/queries';
 import { useT } from '@/i18n';
-import { withExternalActivity } from '@/services/external-activity';
-import { prepareImage } from '@/services/image';
+import { CameraDenied, pickImage } from '@/services/pick-image';
 import { discardTempFile } from '@/services/temp-files';
 import { toast } from '@/store/toast';
-
-const options: ImagePicker.ImagePickerOptions = { mediaTypes: ['images'], quality: 1, exif: false };
 
 export default function ImageScreen() {
   const t = useT();
@@ -28,23 +24,13 @@ export default function ImageScreen() {
 
   const pick = async (source: 'camera' | 'gallery') => {
     try {
-      if (source === 'camera' && !(await ImagePicker.requestCameraPermissionsAsync()).granted) {
-        return toast(t.image.cameraDenied, 'error');
-      }
-      const picked = await withExternalActivity(() =>
-        source === 'camera' ? ImagePicker.launchCameraAsync(options) : ImagePicker.launchImageLibraryAsync(options));
-      const asset = picked.assets?.[0];
-      if (!asset) return;
-      setOpening(true);
-      try {
-        setUri(await prepareImage(asset.uri, asset.width, asset.height));
-        // A autorização de envio vale para uma imagem só.
-        setCloud(false);
-      } finally {
-        discardTempFile(asset.uri);
-      }
-    } catch {
-      toast(t.image.failed, 'error');
+      const picked = await pickImage(source, () => setOpening(true));
+      if (!picked) return;
+      setUri(picked);
+      // A autorização de envio vale para uma imagem só.
+      setCloud(false);
+    } catch (e) {
+      toast(e instanceof CameraDenied ? t.image.cameraDenied : t.image.failed, 'error');
     } finally {
       setOpening(false);
     }

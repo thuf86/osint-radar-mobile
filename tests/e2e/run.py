@@ -181,7 +181,7 @@ def restart(wait_for=None):
 
 def home_tab(name):
     for _ in range(5):
-        if match(f'^{name}(,|$)') and match('^Painel(,|$)'):
+        if match(f'^{name}(,|$)') and match('^Ferramentas(,|$)'):
             break
         sh('input keyevent 4')
         time.sleep(1)
@@ -261,12 +261,12 @@ def animated_flow():
     time.sleep(4)
     shot('depois-de-continuar')
     # Compara a tela em si: se ainda houver a faixa do rodapé com o botão, a troca travou.
-    entered = bool(match('Modo independente'))
+    entered = bool(match('Pergunte ou peça'))
     saved = None
     if not entered:
         restart()
         time.sleep(6)
-    if match('Modo independente'):
+    if match('Pergunte ou peça'):
         open_api('Gemini')
         time.sleep(1)
         fill(KEY)
@@ -298,7 +298,7 @@ def _():
     return 'tela de boas-vindas em português'
 
 
-@step('Aceite dos termos e painel', full=False)
+@step('Aceite dos termos e chat', full=False)
 def _():
     tap('^Todas$')
     tap('^Li e aceito')
@@ -306,12 +306,13 @@ def _():
     for i in range(3):
         shot(f'apos-continuar-{i}')
         time.sleep(0.7)
-    wait('Modo independente')
-    shot('painel')
+    wait('Pergunte ou peça')
+    shot('chat')
 
 
 @step('Telefone: análise sem internet', full=False)
 def _():
+    home_tab('Ferramentas')
     tap('^Analisar telefone\\.')
     fill('+55 65 99999-9999')
     tap('^Analisar telefone$', index=-1)
@@ -355,7 +356,7 @@ def _():
 
 @step('Perfis autorizados: só links oficiais')
 def _():
-    home_tab('Painel')
+    home_tab('Ferramentas')
     tap('^Perfis autorizados\\.')
     fill('conta-teste')
     tap('^É minha conta')
@@ -386,7 +387,7 @@ def _():
     sh('content call --method scan_volume --uri content://media --arg external_primary')
     sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Pictures/entrada-ocr.jpg')
     time.sleep(4)
-    home_tab('Painel')
+    home_tab('Ferramentas')
     tap('^Ler texto de imagem\\.')
     tap('^Galeria$')
     time.sleep(4)
@@ -420,7 +421,7 @@ def _():
 
 @step('Câmera: permissão, foto e retorno ao app')
 def _():
-    home_tab('Painel')
+    home_tab('Ferramentas')
     tap('^Ler texto de imagem\\.')
     tap('^Tirar foto$')
     time.sleep(2)
@@ -495,7 +496,7 @@ def _():
 
 @step('Fontes técnicas: queda para o catálogo local')
 def _():
-    home_tab('Painel')
+    home_tab('Ferramentas')
     tap('^NIST$')
     bring('Origem: catálogo do app', timeout=40)
     return 'origem informada na tela'
@@ -513,16 +514,197 @@ def is_on(name):
     return match(f'^{name}$', checkable='true')[0].get('checked') == 'true'
 
 
+def ask(text, new=True):
+    """Escreve no chat e envia. Volta à conversa vazia antes, para a resposta nova ser a única na tela."""
+    home_tab('Chat')
+    if new and match('^Nova conversa$'):
+        tap('^Nova conversa$')
+    fill(text)
+    x, y = center(wait('^Enviar$')[0])
+    touch(x, y)
+    return x, y
+
+
+@step('Chat sem modelo e sem internet: telefone', full=False)
+def _():
+    network(False)
+    ask('Analise o telefone +55 65 99999-9999')
+    bring('^Brasil$', timeout=20)
+    bring('^Origem: Aparelho$')
+    bring('escolha um modelo')
+    shot('chat-telefone')
+    ask('pesquise fulano@exemplo.com')
+    bring('^Dado pessoal protegido$', timeout=20)
+    return 'telefone analisado; e-mail não vira busca'
+
+
+@step('Teclado aberto não cobre o campo do chat')
+def _():
+    home_tab('Chat')
+    sh('settings put secure show_ime_with_hard_keyboard 1')
+    try:
+        field = next(n for n in nodes() if n.get('class') == 'android.widget.EditText')
+        before = box(field)[3]
+        x, y = center(field)
+        touch(x, y)
+        time.sleep(4)
+        shot('teclado')
+        assert re.search('mInputShown=true', sh('dumpsys input_method')), 'o teclado não abriu'
+        after = box(next(n for n in nodes() if n.get('class') == 'android.widget.EditText'))[3]
+        frames = re.findall(r'type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*visible=true', sh('dumpsys window | grep -i "type=ime"'))
+        top = int(frames[0]) if frames else round(size()[1] * 0.7)
+        assert after <= top + 4, f'campo termina em {after}, teclado começa em {top}'
+        return f'campo subiu de {before} para {after}; teclado começa em {top}'
+    finally:
+        sh('input keyevent 4; settings put secure show_ime_with_hard_keyboard 0')
+        time.sleep(1)
+
+
+@step('Chat com fontes reais: domínio, IP, CVE, CNPJ e pesquisa')
+def _():
+    network(True)
+    seen, bad = [], []
+    # CNPJ da própria Receita Federal. Um serviço público fora do ar é registrado, não escondido.
+    for text, proof in (('example.com', '^Registrador$'), ('8.8.8.8', '^Rede$'), ('CVE-2021-44228', '^Gravidade$'), ('CNPJ 00.394.460/0058-87', '^Situação$'), ('Pesquisar marco civil da internet', 'wikipedia\\.org')):
+        ask(text)
+        end = time.time() + 60
+        while time.time() < end and not match('^Origem: '):
+            swipe(True, 0.3)
+            time.sleep(1)
+        shot('fonte')
+        swipe(False, 0.6)
+        ok = False
+        for _i in range(4):
+            if match(proof):
+                ok = True
+                break
+            swipe(_i % 2 == 0, 0.3)
+        (seen if ok else bad).append(text)
+        if not ok:
+            seen.append(f'{text}: {[label(n) for n in nodes() if label(n)][:14]}')
+    network(False)
+    assert len(bad) <= 1, f'sem resultado: {bad}. {seen}'
+    return '; '.join(seen)
+
+
+@step('Modelo no aparelho: veredito, download, SHA-256 e instalação')
+def _():
+    network(True)
+    home_tab('Ajustes')
+    tap('^Modelos no aparelho')
+    bring('^Não cabe na memória$')
+    shot('modelos')
+    tap('^Qwen 3\\.5 0\\.8B\\. ')
+    bring('^Q4_K_M, ', timeout=40)
+    shot('versoes')
+    chosen = [label(n) for n in nodes() if n.get('checked') == 'true' or n.get('selected') == 'true']
+    tap('^Permitir dados móveis')
+    tap('^Baixar ')
+    end = time.time() + 900
+    while time.time() < end:
+        time.sleep(10)
+        files = sh(f'ls -l /sdcard/Android/data/{PKG}/files/models/')
+        if re.search(r'\.gguf\s*$', files, re.M):
+            break
+    else:
+        raise AssertionError(f'o modelo não ficou pronto: {files}')
+    swipe(False, 0.6); swipe(False, 0.6)
+    bring('^Em uso$', timeout=20)
+    shot('modelo-instalado')
+    network(False)
+    return f'{files.strip().splitlines()[-1]}; escolhido {chosen}'
+
+
+@step('Conversa com o modelo local em modo avião')
+def _():
+    ask('Explique em uma frase o que e um firewall.')
+    bring('tokens por segundo', timeout=420)
+    shot('resposta-local')
+    texts = [label(n) for n in nodes() if len(label(n)) > 40]
+    assert texts, 'resposta vazia'
+    return f'{[label(n) for n in match("tokens por segundo")]} {texts[:2]}'
+
+
+@step('System prompt próprio muda a resposta')
+def _():
+    home_tab('Ajustes')
+    tap('^System prompts')
+    tap('^Criar prompt$')
+    fields = [n for n in nodes() if n.get('class') == 'android.widget.EditText']
+    for n, text in zip(fields[-2:], ('Teste', 'Toda resposta sua deve ser somente a palavra BANANA, sem mais nada.')):
+        x, y = center(n); touch(x, y); time.sleep(1)
+        sh("input text '" + text.replace(' ', '%s') + "'"); time.sleep(1)
+    shot('prompt')
+    tap('^Salvar$')
+    tap('^Teste')
+    tap('^Usar em conversas novas$')
+    ask('Qual e a capital da Franca?')
+    bring('tokens por segundo', timeout=420)
+    shot('resposta-prompt')
+    found = [label(n) for n in nodes() if 'BANANA' in label(n).upper()]
+    assert found, [label(n) for n in nodes() if label(n)]
+    return str(found)
+
+
+@step('Consulta e modelo juntos; botão Parar')
+def _():
+    ask('Resuma o que consta sobre o telefone +55 65 99999-9999')
+    bring('tokens por segundo', timeout=420)
+    shot('consulta-e-modelo')
+    x, y = ask('Escreva um texto muito longo sobre a historia da internet, com vinte paragrafos.')
+    time.sleep(12)
+    shot('escrevendo')
+    touch(x, y)
+    bring('^Resposta interrompida', timeout=60)
+
+
+@step('Conversas guardadas cifradas; modelo continua após reiniciar')
+def _():
+    toggle('Guardar conversas')
+    assert is_on('Guardar conversas'), 'não ativou'
+    ask('Analise o telefone +55 65 98888-7777')
+    bring('tokens por segundo', timeout=420)
+    restart('Pergunte ou peça')
+    wait('Quem responde: Qwen')
+    home_tab('Histórico')
+    wait('98888-7777')
+    shot('conversas')
+    if ROOT:
+        db = sh(f'find {DATA} -name radar-history.db').strip()
+        adb('pull', db, f'{OUT}/conversas.db', check=True)
+        raw = open(f'{OUT}/conversas.db', 'rb').read()
+        assert len(raw) > 4000 and b'98888' not in raw and not raw.startswith(b'SQLite format 3'), 'conversa legível no banco'
+    toggle('Guardar conversas')
+    tap('^Desativar e apagar$')
+    time.sleep(2)
+    assert not is_on('Guardar conversas')
+    home_tab('Histórico')
+    absent('98888-7777')
+
+
+@step('Apagar o modelo libera o espaço')
+def _():
+    home_tab('Ajustes')
+    tap('^Modelos no aparelho')
+    tap('^Qwen 3\\.5 0\\.8B\\. Q')
+    tap('^Apagar modelo$')
+    wait('^Modelo apagado$')
+    assert '.gguf' not in sh(f'ls /sdcard/Android/data/{PKG}/files/models/')
+    ask('oi')
+    bring('escolha um modelo', timeout=60)
+    network(False)
+
+
 @step('SQLCipher: histórico cifrado sobrevive ao reinício')
 def _():
     toggle('Histórico cifrado')
     assert is_on('Histórico cifrado'), 'não ativou'
-    home_tab('Painel')
+    home_tab('Ferramentas')
     tap('^Analisar telefone\\.')
     fill('+55 65 99999-9999')
     tap('^Analisar telefone$', index=-1)
     wait('^Brasil$')
-    restart('Modo independente')
+    restart('Pergunte ou peça')
     home_tab('Histórico')
     wait('oculto')
     absent('99999')
@@ -579,7 +761,7 @@ def _():
     restart()
     time.sleep(5)
     refuse()
-    absent('Modo independente|^Painel')
+    absent('Pergunte ou peça|^Ferramentas')
     shot('bloqueado')
     sh(f"am start -a android.intent.action.VIEW -d 'osintradar-mobile://history' {PKG}")
     time.sleep(3)
@@ -587,7 +769,7 @@ def _():
     refuse()
     tap('^Desbloquear$')
     pin()
-    wait('^Painel', timeout=20)
+    wait('^Ferramentas', timeout=20)
     return 'cancelar a autenticação e abrir por link mantêm o app bloqueado'
 
 
@@ -597,7 +779,7 @@ def _():
     time.sleep(66)
     start()
     time.sleep(3)
-    absent('^Painel')
+    absent('^Ferramentas')
     sh('input keyevent 4')
     time.sleep(1)
     if PKG not in focused():
@@ -605,7 +787,7 @@ def _():
     if match('^App bloqueado$'):
         tap('^Desbloquear$')
     pin()
-    wait('^Painel', timeout=20)
+    wait('^Ferramentas', timeout=20)
 
 
 @step('Temas claro e escuro')

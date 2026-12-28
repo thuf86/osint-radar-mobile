@@ -7,7 +7,7 @@ import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Card, Section } from '@/components/Card';
 import { Choice } from '@/components/Choice';
-import { Database, ExternalLink, FileText, Fingerprint, KeyRound, ShieldCheck, SlidersHorizontal, Trash2 } from '@/components/icons';
+import { Cpu, Database, ExternalLink, FileText, Fingerprint, KeyRound, MessageSquare, ScrollText, ShieldCheck, SlidersHorizontal, Trash2 } from '@/components/icons';
 import { Input } from '@/components/Input';
 import { MultiChoice } from '@/components/MultiChoice';
 import { Row, Rows } from '@/components/Row';
@@ -21,7 +21,10 @@ import { authenticate, canLock } from '@/services/biometrics';
 import { modelName, ProviderError, states, SUGGESTED_MODELS, type Provider } from '@/services/providers';
 import { secure } from '@/services/secure';
 import { PURPOSES } from '@/services/types';
+import { useChat } from '@/store/chat';
 import { useHistory } from '@/store/history';
+import { useModels } from '@/store/models';
+import { findPrompt, usePrompts } from '@/store/prompts';
 import { useSettings, type Lang, type ThemeChoice } from '@/store/settings';
 import { toast } from '@/store/toast';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -33,7 +36,7 @@ const links: Record<Provider, string> = {
   vision: 'https://console.cloud.google.com/apis/library/vision.googleapis.com',
   brave: 'https://api-dashboard.search.brave.com/',
 };
-type Sheet = Provider | 'models' | 'wipe' | 'encryptedOff' | null;
+type Sheet = Provider | 'models' | 'wipe' | 'encryptedOff' | 'chatsOff' | null;
 
 const forget = (p: Provider): void => {
   delete states[p];
@@ -44,7 +47,10 @@ export default function SettingsScreen() {
   const t = useT();
   const s = useSettings();
   const { colors } = useTheme();
-  const fault = useHistory((h) => h.fault);
+  const historyFault = useHistory((h) => h.fault);
+  const chatFault = useChat((c) => c.fault);
+  const installed = useModels((m) => m.installed);
+  const { defaultId } = usePrompts();
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState(false);
   const status = useStatus();
@@ -83,12 +89,27 @@ export default function SettingsScreen() {
     await useHistory.getState().clear();
   }, t.history.clearFailed);
 
+  const enableChats = () => act(async () => {
+    s.set({ persistChats: true });
+    await useChat.getState().restore();
+    if (useChat.getState().fault) {
+      s.set({ persistChats: false });
+      throw new Error('DATABASE');
+    }
+  }, t.settings.encryptedFailed);
+
+  const disableChats = () => act(async () => {
+    setSheet(null);
+    s.set({ persistChats: false });
+    await useChat.getState().clear();
+  }, t.history.clearFailed);
+
   /** Cada parte é apagada mesmo que outra falhe: uma chave nunca sobra por causa do banco. */
   const wipe = () => act(async () => {
     setSheet(null);
-    s.set({ persistHistory: false, analysisCount: 0 });
+    s.set({ persistHistory: false, persistChats: false, analysisCount: 0 });
     const results = await Promise.allSettled([
-      useHistory.getState().clear(), secure.remove('geminiKey'), secure.remove('visionKey'), secure.remove('braveKey'),
+      useHistory.getState().clear(), useChat.getState().clear(), secure.remove('geminiKey'), secure.remove('visionKey'), secure.remove('braveKey'),
     ]);
     PROVIDERS.forEach(forget);
     if (results.some((r) => r.status === 'rejected')) throw new Error('WIPE');
@@ -102,6 +123,13 @@ export default function SettingsScreen() {
         <ShieldCheck size={24} color={colors.accent} />
         <Txt tone="muted" className="flex-1">{t.settings.independent}</Txt>
       </Card>
+
+      <Section title={t.settings.ai}>
+        <Rows>
+          <Row icon={Cpu} title={t.settings.localModels} detail={installed.length ? installed.map((m) => m.name).join(', ') : t.settings.localNone} onPress={() => router.push('/models')} />
+          <Row icon={ScrollText} title={t.settings.prompts} detail={findPrompt(defaultId).name} onPress={() => router.push('/prompts')} />
+        </Rows>
+      </Section>
 
       <Section title={t.settings.integrations}>
         <Txt tone="muted" size="caption">{t.settings.integrationsNote}</Txt>
@@ -131,10 +159,14 @@ export default function SettingsScreen() {
               key="db" icon={Database} title={t.settings.encrypted} detail={t.settings.encryptedNote}
               right={<Switch accessibilityLabel={t.settings.encrypted} value={s.persistHistory} disabled={busy} trackColor={{ true: colors.accent, false: colors.line }} thumbColor={colors.ink} onValueChange={(v) => (v ? void enableEncrypted() : setSheet('encryptedOff'))} />}
             />,
+            <Row
+              key="chats" icon={MessageSquare} title={t.settings.chats} detail={t.settings.chatsNote}
+              right={<Switch accessibilityLabel={t.settings.chats} value={s.persistChats} disabled={busy} trackColor={{ true: colors.accent, false: colors.line }} thumbColor={colors.ink} onValueChange={(v) => (v ? void enableChats() : setSheet('chatsOff'))} />}
+            />,
           ]}
           <Row icon={Trash2} title={t.settings.wipe} tone="danger" onPress={() => setSheet('wipe')} />
         </Rows>
-        {fault ? <Txt tone="danger">{t.history.fault}</Txt> : null}
+        {historyFault || chatFault ? <Txt tone="danger">{t.history.fault}</Txt> : null}
       </Section>
 
       <Section title={t.settings.about}>
@@ -159,6 +191,11 @@ export default function SettingsScreen() {
       <BottomSheet visible={sheet === 'encryptedOff'} title={t.settings.encryptedOffTitle} onClose={close}>
         <Txt tone="muted">{t.settings.encryptedOff}</Txt>
         <Button variant="danger" label={t.settings.turnOff} onPress={() => void disableEncrypted()} />
+        <Button variant="ghost" label={t.common.cancel} onPress={close} />
+      </BottomSheet>
+      <BottomSheet visible={sheet === 'chatsOff'} title={t.settings.chatsOffTitle} onClose={close}>
+        <Txt tone="muted">{t.settings.chatsOff}</Txt>
+        <Button variant="danger" label={t.settings.turnOff} onPress={() => void disableChats()} />
         <Button variant="ghost" label={t.common.cancel} onPress={close} />
       </BottomSheet>
     </Screen>
@@ -193,6 +230,8 @@ function ProviderForm({ provider, busy, setBusy }: { provider: Provider; busy: b
     return run(async () => {
       await secure.set(keyFor[provider], value);
       forget(provider);
+      // Quem cadastra o Gemini sem ter outro modelo em uso já pode conversar.
+      if (provider === 'gemini' && useModels.getState().engine === 'none') useModels.getState().setEngine('gemini');
       setKey('');
       return t.settings.keySaved;
     });
@@ -214,7 +253,7 @@ function ProviderForm({ provider, busy, setBusy }: { provider: Provider; busy: b
       <Button variant="secondary" label={t.settings.test} disabled={!hasKey || busy} loading={busy} onPress={() => void run(async () => { await testProvider(provider); return t.settings.testOk; })} />
       {message ? <Txt tone={message.tone} accessibilityLiveRegion="polite">{message.text}</Txt> : <Txt tone="muted" size="caption">{hasKey ? t.settings.untestedNote : t.settings.missingKey}</Txt>}
       {provider !== 'search' && hasKey ? (
-        <Button variant="danger" label={t.settings.removeKey} disabled={busy} onPress={() => void run(async () => { await secure.remove(keyFor[provider]); forget(provider); return t.settings.keyRemoved; })} />
+        <Button variant="danger" label={t.settings.removeKey} disabled={busy} onPress={() => void run(async () => { await secure.remove(keyFor[provider]); forget(provider); if (provider === 'gemini' && useModels.getState().engine === 'gemini') useModels.getState().setEngine('none'); return t.settings.keyRemoved; })} />
       ) : null}
     </>
   );
