@@ -27,12 +27,15 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 22, cache: npm }
       - run: npm ci --include=dev --no-fund
-      - run: npm audit
+      # Primeiro o que é nosso: um alerta novo de terceiros não pode esconder o resultado dos testes.
+      - run: node --experimental-strip-types scripts/check-catalog.ts
+        if: always()
       - run: npm run typecheck
       - run: npm test
-      - run: node --experimental-strip-types scripts/check-catalog.ts
       - run: npx expo install --check
       - run: npm run doctor
+      - run: npm audit
+        if: always()
 
   # Uma máquina por arquitetura: as duas juntas não cabem no disco de uma só.
   build:
