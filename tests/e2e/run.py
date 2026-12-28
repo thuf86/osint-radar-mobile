@@ -577,8 +577,8 @@ def _():
 def _():
     network(True)
     seen, bad = [], []
-    # CNPJ da própria Receita Federal. Um serviço público fora do ar é registrado, não escondido.
-    for text, proof in (('example.com', '^Registrador$'), ('8.8.8.8', '^Rede$'), ('CVE-2021-44228', '^Gravidade$'), ('CNPJ 00.394.460/0058-87', '^Situação$'), ('Pesquisar marco civil da internet', 'wikipedia\\.org')):
+    # CNPJ do Banco do Brasil. Um serviço público fora do ar é registrado, não escondido.
+    for text, proof in (('example.com', '^Registrador$'), ('8.8.8.8', '^Rede$'), ('CVE-2021-44228', '^Gravidade$'), ('CNPJ 00.000.000/0001-91', '^Situação$'), ('Pesquisar marco civil da internet', 'wikipedia\\.org')):
         ask(text)
         end = time.time() + 60
         while time.time() < end and not match('^Origem: '):
@@ -720,7 +720,7 @@ def _():
     restart('Pergunte ou peça')
     home_tab('Histórico')
     bring('oculto', timeout=15)
-    assert not match('^[^A-Z]*99999'), 'número visível no histórico'
+    absent('99999')
     shot('historico-cifrado')
     note = ''
     if ROOT:

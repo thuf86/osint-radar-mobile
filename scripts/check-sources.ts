@@ -8,11 +8,10 @@ show(await domainTool('example.com', c));
 show(await domainTool('registro.br', c));
 for (const ip of ['8.8.8.8', '200.160.2.3', '193.0.6.139', '1.1.1.1', '2001:4860:4860::8888']) show(await ipTool(ip, c));
 show(await cveTool('CVE-2021-44228', c));
-show(await cnpjTool('00394460005887', c));
+show(await cnpjTool('00000000000191', c));
 show(await wikipedia('marco civil da internet', 'pt').catch(String));
-for (const url of ['https://rdap.org/ip/8.8.8.8', 'https://rdap.arin.net/registry/ip/8.8.8.8', 'https://rdap.arin.net/registry/ip/200.160.2.3', 'https://rdap.arin.net/registry/ip/1.1.1.1', 'https://rdap.registro.br/ip/200.160.2.3', 'https://rdap.db.ripe.net/ip/8.8.8.8']) {
-  for (const agent of ['node', 'okhttp/4.12.0']) {
-    const r = await fetch(url, { headers: { 'user-agent': agent } }).catch((e: unknown) => String(e));
-    console.log(agent, url, typeof r === 'string' ? r : `${r.status} ${r.url} ${(await r.text()).replace(/\s+/g, ' ').slice(0, 90)}`);
-  }
+// Quando algo falha acima, isto diz se foi o serviço ou a rede de onde o teste roda.
+for (const url of ['https://brasilapi.com.br/api/cnpj/v1/00000000000191', 'https://minhareceita.org/00000000000191', 'https://data.iana.org/rdap/dns.json']) {
+  const r = await fetch(url).catch((e: unknown) => String(e));
+  console.log('http', url, typeof r === 'string' ? r : `${r.status} ${(await r.text()).replace(/\s+/g, ' ').slice(0, 160)}`);
 }

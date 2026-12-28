@@ -155,6 +155,7 @@ export const pt = {
     names: { phone: 'Telefone', domain: 'Domínio', ip: 'Endereço IP', cnpj: 'CNPJ', cve: 'Vulnerabilidade', web: 'Pesquisa na web', ocr: 'Texto da imagem', profile: 'Perfil', privacy: 'Dado pessoal protegido' },
     empty: 'Nada encontrado nessa fonte.', busy: 'Muitas consultas seguidas nesse serviço. Tente daqui a pouco.', notInKev: 'Não consta na lista da CISA', privateIp: 'Endereço de rede interna ou reservado',
     domainNote: 'Registro técnico do domínio. O titular não é consultado.', ipNote: 'Mostra a rede responsável, não quem usa o endereço nem onde está.',
+    cnpjOrigin: 'BrasilAPI ou Minha Receita (dados abertos da Receita Federal)',
     cnpjNote: 'Dados da empresa. Sócios e CPF não são exibidos.', webNote: 'Resultado de busca não confirma identidade: nomes iguais são comuns.', wikipediaNote: 'Para buscar na web inteira, cadastre a chave da Brave ou use o Gemini.',
     profileNote: 'O app não procura contas. Se o perfil é seu ou tem autorização, gere os links oficiais.', openProfile: 'Abrir perfis autorizados',
     privacyNote: 'E-mail, CPF e telefone não são enviados para buscas. Um modelo do aparelho ainda pode trabalhar com o texto que você escreveu.',

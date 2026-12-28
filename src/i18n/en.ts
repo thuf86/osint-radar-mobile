@@ -157,6 +157,7 @@ export const en: Dictionary = {
     names: { phone: 'Phone', domain: 'Domain', ip: 'IP address', cnpj: 'CNPJ', cve: 'Vulnerability', web: 'Web search', ocr: 'Image text', profile: 'Profile', privacy: 'Protected personal data' },
     empty: 'Nothing found in this source.', busy: 'Too many requests to this service. Try again shortly.', notInKev: 'Not on the CISA list', privateIp: 'Internal or reserved network address',
     domainNote: 'Technical domain record. The registrant is not queried.', ipNote: 'Shows the responsible network, not who uses the address or where they are.',
+    cnpjOrigin: 'BrasilAPI or Minha Receita (Brazilian revenue open data)',
     cnpjNote: 'Company data. Partners and CPF are not shown.', webNote: 'A search result does not confirm identity: shared names are common.', wikipediaNote: 'To search the whole web, add a Brave key or use Gemini.',
     profileNote: 'The app does not look for accounts. If the profile is yours or authorized, build the official links.', openProfile: 'Open authorized profiles',
     privacyNote: 'Email, CPF and phone are not sent to searches. An on-device model can still work with the text you wrote.',

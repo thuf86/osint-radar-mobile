@@ -9,7 +9,7 @@ Pacote `com.osintradar.mobile.independent` · Android 7.0 (API 24) ou superior �
 | Recurso | Onde roda | Limite |
 |---|---|---|
 | **Chat**: conversa e pedidos de pesquisa em texto livre | Modelo no aparelho, Gemini ou só consultas | O app decide as consultas por regras; o modelo só escreve |
-| Consultas do chat: domínio, IP, CNPJ, CVE, web | RDAP, DNS, Internet Archive, BrasilAPI, NVD, Brave ou Wikipédia | Sem titular de domínio, sócios ou CPF. Telefone, e-mail e CPF nunca viram busca |
+| Consultas do chat: domínio, IP, CNPJ, CVE, web | RDAP, DNS, Internet Archive, BrasilAPI ou Minha Receita, NVD, Brave ou Wikipédia | Sem titular de domínio, sócios ou CPF. Telefone, e-mail e CPF nunca viram busca |
 | **Modelos no aparelho** (GGUF), com e sem censura | No processador do celular, com llama.cpp | Aparelhos de 64 bits; o app diz antes se cada um cabe |
 | **System prompts** prontos e criados por você | No aparelho | Até 6.000 caracteres |
 | Telefone: formato, país, código e tipo de linha | No aparelho | Não identifica titular, operadora atual nem localização |

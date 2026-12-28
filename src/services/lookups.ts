@@ -53,6 +53,18 @@ async function dns(name: string, type: 'A' | 'MX' | 'TXT'): Promise<string[]> {
   return (r.Answer ?? []).filter((a) => a.type === code).map((a) => a.data.replace(/^"|"$/g, '').replace(/" "/g, ''));
 }
 
+/** Servidor oficial de cada terminação (.com, .br…), pela lista pública da IANA. Lida uma vez por sessão. */
+let bootstrap: Promise<Map<string, string>> | null = null;
+function rdapServers(): Promise<Map<string, string>> {
+  bootstrap ??= request<{ services?: [string[], string[]][] }>('https://data.iana.org/rdap/dns.json', {}, 15_000)
+    .then((r) => new Map((r.services ?? []).flatMap(([tlds, urls]) => {
+      const url = urls.find((u) => u.startsWith('https://'));
+      return url ? tlds.map((tld): [string, string] => [tld, url]) : [];
+    })))
+    .catch((e: unknown) => { bootstrap = null; throw e; });
+  return bootstrap;
+}
+
 const settled = async <T>(p: Promise<T>): Promise<T | undefined> => p.catch(() => undefined);
 
 export async function domainTool(domain: string, { t, locale }: LookupContext): Promise<ToolResult> {
@@ -61,9 +73,12 @@ export async function domainTool(domain: string, { t, locale }: LookupContext): 
   const parts = domain.split('.');
   const candidates = parts.map((_, i) => parts.slice(i).join('.')).filter((d) => d.split('.').length >= 2).slice(0, 3);
   const rdap = (async () => {
+    const server = (await rdapServers()).get(parts.at(-1)!);
+    if (!server) return undefined;
     let error: unknown;
     for (const d of candidates) {
-      try { return { name: d, data: await request<Rdap>(`https://rdap.org/domain/${encodeURIComponent(d)}`, {}, 15_000) }; } catch (e) {
+      const url = `${server.replace(/\/$/, '')}/domain/${encodeURIComponent(d)}`;
+      try { return { name: d, url, data: await request<Rdap>(url, {}, 15_000) }; } catch (e) {
         error = e;
         if (!(e instanceof ProviderError) || ![400, 404].includes(e.status)) break;
       }
@@ -88,7 +103,7 @@ export async function domainTool(domain: string, { t, locale }: LookupContext): 
     ['DNSSEC', r.secureDNS ? (r.secureDNS.delegationSigned ? t.result.yes : t.result.no) : undefined],
   ]);
   const sources = [
-    ...(reg ? [link(`RDAP: ${reg.name}`, `https://rdap.org/domain/${reg.name}`)] : []),
+    ...(reg ? [link(`RDAP: ${reg.name}`, reg.url)] : []),
     ...(snapshot?.url ? [link(t.tools.archive, snapshot.url.replace(/^http:/, 'https:'))] : []),
   ];
   return { tool: 'domain', target: domain, status: rows.length ? 'ok' : 'empty', origin: 'RDAP, DNS, Internet Archive', rows, sources, note: t.tools.domainNote };
@@ -98,12 +113,14 @@ export async function ipTool(ip: string, { t }: LookupContext): Promise<ToolResu
   if (isPrivateIp(ip)) return { tool: 'ip', target: ip, status: 'ok', origin: t.tools.device, rows: [[t.tools.fields.network, t.tools.privateIp]], sources: [] };
   const f = t.tools.fields;
   return attempt('ip', ip, 'RDAP', t, async () => {
-    const r = await request<Rdap>(`https://rdap.org/ip/${ip}`, {}, 15_000);
+    // O registro das Américas encaminha sozinho ao registro da região do endereço.
+    const url = `https://rdap.arin.net/registry/ip/${ip}`;
+    const r = await request<Rdap>(url, {}, 15_000);
     return {
       rows: rowsOf([
         [f.network, r.name], [f.range, r.startAddress && `${r.startAddress} – ${r.endAddress}`], [f.country, r.country], [f.status, r.status?.join(', ')],
       ]),
-      sources: [link(`RDAP: ${ip}`, `https://rdap.org/ip/${ip}`)], note: t.tools.ipNote,
+      sources: [link(`RDAP: ${ip}`, url)], note: t.tools.ipNote,
     };
   });
 }
@@ -116,8 +133,12 @@ export const formatCnpj = (c: string): string => c.replace(/^(.{2})(.{3})(.{3})(
 
 export async function cnpjTool(cnpj: string, { t, locale }: LookupContext): Promise<ToolResult> {
   const f = t.tools.fields;
-  return attempt('cnpj', formatCnpj(cnpj), 'BrasilAPI (Receita Federal)', t, async () => {
-    const r = await request<Cnpj>(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`, {}, 20_000);
+  return attempt('cnpj', formatCnpj(cnpj), t.tools.cnpjOrigin, t, async () => {
+    // As duas leem a mesma base aberta da Receita, com os mesmos campos.
+    const r = await request<Cnpj>(`https://brasilapi.com.br/api/cnpj/v1/${cnpj}`, {}, 15_000).catch((e: unknown) => {
+      if (e instanceof ProviderError && e.status === 404) throw e;
+      return request<Cnpj>(`https://minhareceita.org/${cnpj}`, {}, 20_000);
+    });
     return {
       rows: rowsOf([
         // A razão social de MEI termina com o CPF do dono.

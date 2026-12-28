@@ -63,7 +63,8 @@ test('oculta telefone, e-mail e CPF, preserva CNPJ e IP', () => {
 
 test('domínio: sem titular, com segurança de e-mail e queda para o domínio principal', async () => {
   await withFetch({
-    'rdap.org/domain/exemplo.com': {
+    'data.iana.org/rdap/dns.json': { services: [[['com'], ['https://rdap.teste/v1/']]] },
+    'rdap.teste/v1/domain/exemplo.com': {
       status: ['active'], events: [{ eventAction: 'registration', eventDate: '2001-02-03T00:00:00Z' }], nameservers: [{ ldhName: 'NS1.EXEMPLO.COM' }],
       entities: [{ roles: ['registrar'], vcardArray: ['vcard', [['fn', {}, 'text', 'Registrador Teste']]] }, { roles: ['registrant'], vcardArray: ['vcard', [['fn', {}, 'text', 'Pessoa Titular']]] }],
       secureDNS: { delegationSigned: true },
