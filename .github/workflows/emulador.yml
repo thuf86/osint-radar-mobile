@@ -6,6 +6,8 @@ on:
   push:
     branches: [main]
     paths: ['tests/e2e/**', 'scripts/merge-universal.py', '.github/workflows/emulador.yml']
+  workflow_dispatch:
+    inputs: { tag: { type: string, required: false } }
 permissions: { contents: write }
 env: { GH_TOKEN: "${{ github.token }}" }
 
