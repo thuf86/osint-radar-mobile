@@ -32,6 +32,8 @@ jobs:
         if: always()
       - run: npm run typecheck
       - run: npm test
+      - run: node --experimental-strip-types scripts/check-sources.ts
+        continue-on-error: true
       - run: npx expo install --check
       - run: npm run doctor
       - run: npm audit

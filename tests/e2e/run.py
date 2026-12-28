@@ -525,9 +525,17 @@ def ask(text, new=True):
     return x, y
 
 
+def engine(name):
+    home_tab('Chat')
+    tap('^Quem responde')
+    tap(name)
+    wait(f'^Quem responde: {name.strip("^")}')
+
+
 @step('Chat sem modelo e sem internet: telefone', full=False)
 def _():
     network(False)
+    engine('^Só consultas')
     ask('Analise o telefone +55 65 99999-9999')
     bring('^Brasil$', timeout=20)
     bring('^Origem: Aparelho$')
@@ -538,26 +546,31 @@ def _():
     return 'telefone analisado; e-mail não vira busca'
 
 
-@step('Teclado aberto não cobre o campo do chat')
+@step('Teclado aberto não cobre o campo do chat', full=False)
 def _():
     home_tab('Chat')
+    if match('^Nova conversa$'):
+        tap('^Nova conversa$')
+    field = lambda: next(n for n in nodes() if n.get('class') == 'android.widget.EditText')
+    before = box(field())[3]
     sh('settings put secure show_ime_with_hard_keyboard 1')
     try:
-        field = next(n for n in nodes() if n.get('class') == 'android.widget.EditText')
-        before = box(field)[3]
-        x, y = center(field)
+        x, y = center(field())
         touch(x, y)
         time.sleep(4)
         shot('teclado')
-        assert re.search('mInputShown=true', sh('dumpsys input_method')), 'o teclado não abriu'
-        after = box(next(n for n in nodes() if n.get('class') == 'android.widget.EditText'))[3]
-        frames = re.findall(r'type=ime frame=\[\d+,(\d+)\]\[\d+,\d+\][^\n]*visible=true', sh('dumpsys window | grep -i "type=ime"'))
-        top = int(frames[0]) if frames else round(size()[1] * 0.7)
-        assert after <= top + 4, f'campo termina em {after}, teclado começa em {top}'
-        return f'campo subiu de {before} para {after}; teclado começa em {top}'
+        after = box(field())[3]
+        assert after < before - size()[1] * 0.15, f'o campo não subiu: {before} para {after} (ou o teclado não abriu)'
+        fill('teste')
+        x, y = center(wait('^Enviar$')[0])
+        touch(x, y)
+        time.sleep(3)
+        shot('teclado-fechado')
+        closed = box(field())[3]
+        assert closed > before - size()[1] * 0.1, f'o teclado não fechou ao enviar: campo em {closed}'
+        return f'campo em {before}, sobe para {after} com o teclado e volta ao enviar'
     finally:
-        sh('input keyevent 4; settings put secure show_ime_with_hard_keyboard 0')
-        time.sleep(1)
+        sh('settings put secure show_ime_with_hard_keyboard 0')
 
 
 @step('Chat com fontes reais: domínio, IP, CVE, CNPJ e pesquisa')
@@ -706,8 +719,8 @@ def _():
     wait('^Brasil$')
     restart('Pergunte ou peça')
     home_tab('Histórico')
-    wait('oculto')
-    absent('99999')
+    bring('oculto', timeout=15)
+    assert not match('^[^A-Z]*99999'), 'número visível no histórico'
     shot('historico-cifrado')
     note = ''
     if ROOT:

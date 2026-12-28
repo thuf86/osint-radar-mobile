@@ -1,6 +1,6 @@
 import { router } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { FlatList, Image, KeyboardAvoidingView, Platform, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
+import { FlatList, Image, Keyboard, KeyboardAvoidingView, Platform, Pressable, TextInput, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
@@ -65,6 +65,8 @@ export default function ChatScreen() {
   const submit = (value = text) => {
     if (busy || (!value.trim() && !image)) return;
     atEnd.current = true;
+    // Libera a tela para a resposta.
+    Keyboard.dismiss();
     void send(value, image ? { uri: image, share } : undefined);
     setText(''); setImage(null); setShare(false);
   };
