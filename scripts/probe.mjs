@@ -1,9 +1,8 @@
 const U='OSINTRadarMobile/1.2 (Android; com.osintradar.mobile.independent)';
 const go=async(url,o={},n=700)=>{for(const ua of [U,'okhttp/4.12.0']){try{const t0=Date.now();const r=await fetch(url,{...o,headers:{'user-agent':ua,accept:'application/json',...(o.headers||{})},signal:AbortSignal.timeout(40000)});const t=await r.text();console.log('PROBE',r.status,Date.now()-t0+'ms',t.length,ua.slice(0,6),url,'\n   ',t.replace(/\s+/g,' ').slice(0,ua===U?n:80));}catch(e){console.log('PROBE ERR',ua.slice(0,6),url,String(e))}}};
 
-for (const b of ['https://api.queridodiario.ok.org.br/','https://queridodiario.ok.org.br/api/','https://api.queridodiario.org.br/','https://queridodiario.ok.org.br/']) await go(b+'gazettes?querystring=%22drones%22&excerpt_size=300&number_of_excerpts=1&size=2&sort_by=descending_date',{},1800);
-try{await fetch('https://api.queridodiario.ok.org.br/gazettes?size=1')}catch(e){console.log('PROBE causa',String(e.cause))}
-{const r=await(await fetch('https://pncp.gov.br/api/search/?q=00000000000191&tipos_documento=contrato&ordenacao=-data&pagina=1&tam_pagina=10&status=todos',{headers:{'user-agent':U}})).json().catch(String);console.log('PROBE pncp',Object.keys(r),r.total,r.items?.map(x=>[x.fornecedor_ni,x.fornecedor_tipo_pessoa,x.orgao_cnpj]).join(' | '));}
+const wait=ms=>new Promise(r=>setTimeout(r,ms));process.on('uncaughtException',e=>console.log('PROBE unc',e));
+for(let i=0;i<4;i++){try{const r=await(await fetch('https://pncp.gov.br/api/search/?q=00000000000191&tipos_documento=contrato&ordenacao=-data&pagina=1&tam_pagina=10&status=todos',{headers:{'user-agent':U}})).json();console.log('PROBE pncp',Object.keys(r),r.total,r.items?.map(x=>[x.fornecedor_ni,x.fornecedor_tipo_pessoa,x.orgao_cnpj]).join(' | '));break}catch(e){console.log('PROBE pncp falhou',i,String(e.cause));await wait(4000)}}
 for(const u of ['https://haveibeenpwned.com/api/v3/breachedaccount/x@example.com?truncateResponse=false']) await go(u,{headers:{'hibp-api-key':'00000000000000000000000000000000'}},300);
 const h=(await fetch('https://datajud-wiki.cnj.jus.br/api-publica/acesso/',{headers:{'user-agent':U}}).then(r=>r.text())).replace(/<[^>]+>/g,'');
 const m=/APIKey\s*:?\s*([A-Za-z0-9+/]{30,}={0,2})/.exec(h)||/([A-Za-z0-9+/]{50,}={1,2})/.exec(h);
