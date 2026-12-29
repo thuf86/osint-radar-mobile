@@ -10,8 +10,8 @@ const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeo
 async function retry<T>(url: string, init: RequestInit, timeout: number): Promise<T> {
   for (let attempt = 0; ; attempt++) {
     try { return await request<T>(url, init, timeout); } catch (e) {
-      if (attempt >= 3 || !(e instanceof ProviderError) || !(e.code === 'NETWORK' || e.status >= 500)) throw e;
-      await pause(500 * (attempt + 1));
+      if (attempt >= 5 || !(e instanceof ProviderError) || !(e.code === 'NETWORK' || e.status >= 500)) throw e;
+      await pause(600 * (attempt + 1));
     }
   }
 }
@@ -95,8 +95,11 @@ export async function gazetteTool(query: string, { t, locale }: LookupContext): 
     const words = query.split(/\s+/).map((w) => w.replace(/["~*+|()-]/g, ' ').trim()).filter(Boolean);
     const search = async (querystring: string): Promise<Gazettes> => {
       const q = new URLSearchParams({ querystring, excerpt_size: '300', number_of_excerpts: '1', size: '6', sort_by: 'descending_date' }).toString();
-      return request<Gazettes>(`https://api.queridodiario.org.br/gazettes?${q}`, { headers: agent }, 30_000)
-        .catch(() => request<Gazettes>(`https://queridodiario.ok.org.br/api/gazettes?${q}`, { headers: agent }, 30_000));
+      return request<Gazettes>(`https://api.queridodiario.org.br/gazettes?${q}`, { headers: agent }, 45_000).catch((e: unknown) => {
+        // O segundo endereço leva ao mesmo serviço: ajuda quando o primeiro não conecta, não quando ele está lento.
+        if (e instanceof ProviderError && e.code === 'TIMEOUT') throw e;
+        return request<Gazettes>(`https://queridodiario.ok.org.br/api/gazettes?${q}`, { headers: agent }, 45_000);
+      });
     };
     // Um diário tem centenas de páginas: palavras próximas valem mais do que palavras soltas no mesmo documento.
     let r = await search(words.length > 1 ? `"${words.join(' ')}"~8` : words[0] ?? query);
