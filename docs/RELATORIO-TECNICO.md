@@ -1,4 +1,56 @@
-# Relatório técnico: OSINT Radar Mobile 1.1.0
+# Relatório técnico: OSINT Radar Mobile 1.2.0
+
+Situação em 29/12/2026: **APK de release compilado, assinado e validado.** As seções das versões 1.1.0 e 1.0.0 ficam no fim.
+
+## APKs
+
+| | ARM64 (recomendado) | Universal |
+|---|---|---|
+| Arquivo | `OSINT-Radar-Mobile-v1.2.0.apk` | `OSINT-Radar-Mobile-v1.2.0-universal.apk` |
+| Tamanho | 134.201.278 bytes (128,0 MB) | 214.325.340 bytes (204,4 MB) |
+| SHA-256 | `b9ad79513a9beb3467895847def1c6b8997eafff03c8ace89a31480fa7679020` | `5651c0ddc74da2eb2053acae23ab118273b91993f1acaa52d38abaf1a721e9c4` |
+
+- Versão 1.2.0, código 4, mesmo pacote, mesma chave e mesmas permissões da 1.1.0: instala por cima.
+- Assinatura v2 e v3. Certificado SHA-256: `8ef916644f1bd323a2ab0c69a6074adea9ff5dbdb9a3999658b1f64a96164247`. Bibliotecas alinhadas a 16 KB.
+
+## O que entrou
+
+- **Bases públicas no chat:** empresas punidas (Portal da Transparência: CEIS, CNEP, CEPIM e leniência), contratos e licitações (PNCP), diários oficiais (Querido Diário), processo pelo número (DataJud), certificados (Cert Spotter) e falhas exploradas (CISA, com cópia no aparelho).
+- **Vazamentos:** senha, serviço e o próprio e-mail, pelo Have I Been Pwned. A senha não sai do aparelho: só 5 caracteres do SHA-1. O e-mail exige chave paga e confirmação de que a pessoa pode consultá-lo.
+- **Minhas bases:** arquivos CSV, TXT e JSON adicionados pela pessoa, em banco SQLCipher próprio. A triagem retira CPF, documento, nascimento, telefone e e-mail, e recusa senhas, cartões e cadastro de pessoas.
+- Nenhuma função da 1.1.0 foi retirada.
+
+## Falhas encontradas nos testes e corrigidas
+
+| Falha | Correção |
+|---|---|
+| O Android entregava um código no lugar do nome do arquivo. A importação de GGUF da 1.1.0 recusaria qualquer arquivo | Nome e tamanho lidos do sistema, no módulo próprio |
+| O PNCP derruba conexões com frequência | Novas tentativas e, se falhar, botão para a mesma pesquisa no site oficial |
+| Busca em diários trazia palavras soltas de páginas diferentes | Palavras próximas primeiro |
+
+## Testes da 1.2.0
+
+| Verificação | Resultado |
+|---|---|
+| Typecheck, testes automáticos, `npm audit`, Expo Doctor | aprovado; 58 de 58; 0; 21 de 21 |
+| Android 14, teste completo | 33 de 33 |
+| Android 14, animações ligadas | aprovado |
+| Android 14, instalação por cima da 1.1.0 | aprovado; histórico cifrado mantido |
+| Android 8 e Android 16 (páginas de 16 KB), fluxo básico | 7 de 7 em cada |
+| DataJud com a chave pública do CNJ | respondeu, em teste fora do aparelho |
+
+**Não testado:** celular físico; Portal da Transparência, Have I Been Pwned por e-mail, Gemini e Brave com chave válida; modelos de 2B ou mais; digital e rosto. A importação de GGUF foi testada com um arquivo sintético, que não é um modelo de verdade.
+
+## Limitações da 1.2.0
+
+- A triagem das bases usa nomes de coluna e amostra do conteúdo, e pode errar nos dois sentidos.
+- Planilha do Excel precisa ser salva como CSV.
+- PNCP e Querido Diário são lentos e às vezes não respondem.
+- Não constar nas listas de punição não prova regularidade em estados e municípios.
+
+---
+
+# Versão 1.1.0
 
 Situação em 28/12/2026: **APK de release compilado, assinado e validado.** Compilação no GitHub Actions, assinatura fora dele. As seções sobre a 1.0.0 ficam no fim.
 

@@ -1,4 +1,4 @@
-# OSINT Radar Mobile 1.1.0
+# OSINT Radar Mobile 1.2.0
 
 Aplicativo Android independente, em React Native e Expo. Depois de instalado, funciona só no celular: sem computador, servidor próprio, Docker, Firebase, Expo Go ou Metro. As APIs externas são opcionais.
 
@@ -10,6 +10,9 @@ Pacote `com.osintradar.mobile.independent` · Android 7.0 (API 24) ou superior �
 |---|---|---|
 | **Chat**: conversa e pedidos de pesquisa em texto livre | Modelo no aparelho, Gemini ou só consultas | O app decide as consultas por regras; o modelo só escreve |
 | Consultas do chat: domínio, IP, CNPJ, CVE, web | RDAP, DNS, Internet Archive, BrasilAPI ou Minha Receita, NVD, Brave ou Wikipédia | Sem titular de domínio, sócios ou CPF. Telefone, e-mail e CPF nunca viram busca |
+| **Bases públicas**: punições, compras públicas, diários oficiais, processo pelo número, certificados, falhas exploradas | Portal da Transparência, PNCP, Querido Diário, DataJud (CNJ), Cert Spotter, CISA | Transparência e DataJud pedem chave gratuita; a lista da CISA fica no aparelho |
+| **Vazamentos**: senha, serviço e o próprio e-mail | Have I Been Pwned | Mostra que houve o vazamento, nunca os dados; o e-mail pede chave paga |
+| **Minhas bases**: arquivos CSV, TXT e JSON adicionados por você | Banco SQLCipher próprio, no aparelho | Até 25 MB e 100 mil linhas; veja a triagem abaixo |
 | **Modelos no aparelho** (GGUF), com e sem censura | No processador do celular, com llama.cpp | Aparelhos de 64 bits; o app diz antes se cada um cabe |
 | **System prompts** prontos e criados por você | No aparelho | Até 6.000 caracteres |
 | Telefone: formato, país, código e tipo de linha | No aparelho | Não identifica titular, operadora atual nem localização |
@@ -36,6 +39,16 @@ Pacote `com.osintradar.mobile.independent` · Android 7.0 (API 24) ou superior �
 | Formato não compatível | A arquitetura não existe na versão da llama.cpp incluída |
 
 A memória usada é estimada em 1,12 × o arquivo + 0,55 GB. O download é do próprio Android, continua com o app fechado e só vale depois de conferidos tamanho, formato e SHA-256. Ao atualizar a `llama.rn`, rode `node scripts/generate-architectures.cjs`.
+
+## Minhas bases
+
+Em **Ajustes > Minhas bases**, escolha um arquivo. Antes de gravar, o app mostra o que fica e o que sai:
+
+- São retirados CPF, documento, nascimento, telefone e e-mail, inclusive dentro de textos.
+- São recusados arquivos com senhas, códigos de acesso, cartões ou cadastro de pessoas (documento junto de outros dados pessoais). A regra existe para o app não virar buscador de dado vazado.
+- A triagem é por nome de coluna e por amostra do conteúdo. Ela pode errar: confira o resumo antes de salvar.
+
+O chat consulta as bases ligadas quando a mensagem pede uma pesquisa, traz um alvo (CNPJ, domínio, IP) ou cita o nome da base. Os resultados só vão ao Gemini se você permitir em cada base.
 
 ## Chaves de API
 
