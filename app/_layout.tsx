@@ -18,12 +18,15 @@ import { useChat } from '@/store/chat';
 import { useHistory } from '@/store/history';
 import { useModels } from '@/store/models';
 import { releaseModel } from '@/services/llm';
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { setKevStore } from '@/services/kev';
 import { clearTempFiles } from '@/services/temp-files';
 import { useSettings } from '@/store/settings';
 import { ThemeProvider, useTheme } from '@/theme/ThemeProvider';
 
 void SplashScreen.preventAutoHideAsync();
 // 'always': tudo aqui funciona sem internet; quem depende de rede trata a própria falha.
+setKevStore({ get: () => AsyncStorage.getItem('radar-kev-v1'), set: (v) => AsyncStorage.setItem('radar-kev-v1', v) });
 const queryClient = new QueryClient({ defaultOptions: { queries: { retry: 1, staleTime: 15_000, networkMode: 'always' }, mutations: { networkMode: 'always' } } });
 
 export default function RootLayout() {
@@ -81,6 +84,8 @@ function Navigator() {
         <Stack.Screen name="result/[id]" />
         <Stack.Screen name="models" />
         <Stack.Screen name="prompts" />
+        <Stack.Screen name="bases" />
+        <Stack.Screen name="breaches" />
       </Stack.Protected>
       <Stack.Protected guard={!accepted}>
         <Stack.Screen name="welcome" />

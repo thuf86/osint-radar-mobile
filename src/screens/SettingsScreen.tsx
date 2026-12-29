@@ -21,6 +21,7 @@ import { authenticate, canLock } from '@/services/biometrics';
 import { modelName, ProviderError, states, SUGGESTED_MODELS, type Provider } from '@/services/providers';
 import { secure } from '@/services/secure';
 import { PURPOSES } from '@/services/types';
+import { useBases } from '@/store/bases';
 import { useChat } from '@/store/chat';
 import { useHistory } from '@/store/history';
 import { useModels } from '@/store/models';
@@ -35,6 +36,9 @@ const links: Record<Provider, string> = {
   search: 'https://aistudio.google.com/apikey',
   vision: 'https://console.cloud.google.com/apis/library/vision.googleapis.com',
   brave: 'https://api-dashboard.search.brave.com/',
+  transparency: 'https://portaldatransparencia.gov.br/api-de-dados/cadastrar-email',
+  datajud: 'https://datajud-wiki.cnj.jus.br/api-publica/acesso/',
+  hibp: 'https://haveibeenpwned.com/API/Key',
 };
 type Sheet = Provider | 'models' | 'wipe' | 'encryptedOff' | 'chatsOff' | null;
 
@@ -51,6 +55,7 @@ export default function SettingsScreen() {
   const chatFault = useChat((c) => c.fault);
   const installed = useModels((m) => m.installed);
   const { defaultId } = usePrompts();
+  const bases = useBases((b) => b.bases);
   const [sheet, setSheet] = useState<Sheet>(null);
   const [busy, setBusy] = useState(false);
   const status = useStatus();
@@ -110,6 +115,7 @@ export default function SettingsScreen() {
     s.set({ persistHistory: false, persistChats: false, analysisCount: 0 });
     const results = await Promise.allSettled([
       useHistory.getState().clear(), useChat.getState().clear(), secure.remove('geminiKey'), secure.remove('visionKey'), secure.remove('braveKey'),
+      secure.remove('transparencyKey'), secure.remove('datajudKey'), secure.remove('hibpKey'),
     ]);
     PROVIDERS.forEach(forget);
     if (results.some((r) => r.status === 'rejected')) throw new Error('WIPE');
@@ -128,6 +134,12 @@ export default function SettingsScreen() {
         <Rows>
           <Row icon={Cpu} title={t.settings.localModels} detail={installed.length ? installed.map((m) => m.name).join(', ') : t.settings.localNone} onPress={() => router.push('/models')} />
           <Row icon={ScrollText} title={t.settings.prompts} detail={findPrompt(defaultId).name} onPress={() => router.push('/prompts')} />
+        </Rows>
+      </Section>
+
+      <Section title={t.settings.data}>
+        <Rows>
+          <Row icon={Database} title={t.bases.title} detail={bases.length ? bases.map((b) => b.name).join(', ') : t.bases.none} onPress={() => router.push('/bases')} />
         </Rows>
       </Section>
 
@@ -225,8 +237,9 @@ function ProviderForm({ provider, busy, setBusy }: { provider: Provider; busy: b
     }
   };
   const save = () => {
-    const value = key.trim();
-    if (!/^[A-Za-z0-9._-]{15,250}$/.test(value)) return setMessage({ text: t.settings.keyInvalid, tone: 'danger' });
+    // A página do CNJ mostra a chave depois da palavra "APIKey".
+    const value = key.trim().replace(/^(?:Authorization:\s*)?APIKey\s+/i, '');
+    if (!/^[A-Za-z0-9._+/=-]{15,250}$/.test(value)) return setMessage({ text: t.settings.keyInvalid, tone: 'danger' });
     return run(async () => {
       await secure.set(keyFor[provider], value);
       forget(provider);

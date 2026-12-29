@@ -43,3 +43,7 @@ export { default as Search } from 'lucide-react-native/icons/search';
 export { default as Square } from 'lucide-react-native/icons/square';
 export { default as Wrench } from 'lucide-react-native/icons/wrench';
 export { default as X } from 'lucide-react-native/icons/x';
+export { default as Newspaper } from 'lucide-react-native/icons/newspaper';
+export { default as Scale } from 'lucide-react-native/icons/scale';
+export { default as ShieldAlert } from 'lucide-react-native/icons/shield-alert';
+export { default as Unlock } from 'lucide-react-native/icons/lock-open';

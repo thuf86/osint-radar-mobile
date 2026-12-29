@@ -10,7 +10,7 @@ import { buildMessages, describeTools, pastTurns, splitThinking } from './prompt
 import type { ToolResult } from './types';
 
 const c = { t: pt, lang: 'pt' as const, locale: 'pt-BR' };
-const ctx: ToolContext = { ...c, web: false, onlyTools: false, engineSearches: false, braveKey: null };
+const ctx: ToolContext = { ...c, web: false, onlyTools: false, engineSearches: false, braveKey: null, transparencyKey: null, datajudKey: null, bases: null };
 const names = (text: string, more: Partial<ToolContext> = {}) => plan(text, { ...ctx, ...more }).map((p) => (p.target ? `${p.tool}:${p.target}` : p.tool));
 
 /** Responde cada endereço com dados sintéticos e registra o que saiu do aparelho. */
@@ -52,9 +52,9 @@ test('dado pessoal não vira busca, nem com a busca ligada', () => {
 });
 
 test('um alvo já consultado não é buscado de novo', () => {
-  assert.deepEqual(names('pesquise o domínio example.com'), ['domain:example.com']);
-  assert.deepEqual(names('pesquise CNPJ 11.222.333/0001-81'), ['cnpj:11222333000181']);
-  assert.deepEqual(names('pesquise notícias sobre example.com'), ['domain:example.com', 'web:notícias sobre example.com']);
+  assert.deepEqual(names('pesquise o domínio example.com'), ['domain:example.com', 'certs:example.com', 'breach:example.com']);
+  assert.deepEqual(names('pesquise CNPJ 11.222.333/0001-81'), ['cnpj:11222333000181', 'sanctions:11222333000181', 'contracts:11222333000181']);
+  assert.deepEqual(names('pesquise notícias sobre example.com'), ['domain:example.com', 'certs:example.com', 'breach:example.com', 'web:notícias sobre example.com']);
 });
 
 test('oculta telefone, e-mail e CPF, preserva CNPJ e IP', () => {

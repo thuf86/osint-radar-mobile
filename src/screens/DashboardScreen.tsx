@@ -5,7 +5,7 @@ import { Badge, type BadgeTone } from '@/components/Badge';
 import { Button } from '@/components/Button';
 import { Card, Section } from '@/components/Card';
 import { HistoryRow } from '@/components/HistoryRow';
-import { AtSign, ChevronRight, ImageIcon, Phone, type LucideIcon } from '@/components/icons';
+import { AtSign, ChevronRight, Database, ImageIcon, Phone, Unlock, type LucideIcon } from '@/components/icons';
 import { Row, Rows } from '@/components/Row';
 import { Screen } from '@/components/Screen';
 import { SearchSuggestions } from '@/components/SearchSuggestions';
@@ -67,6 +67,13 @@ export default function DashboardScreen() {
             );
           })}
         </View>
+      </Section>
+
+      <Section title={t.dashboard.more}>
+        <Rows>
+          <Row icon={Unlock} title={t.breaches.title} detail={t.breaches.short} onPress={() => router.push('/breaches')} />
+          <Row icon={Database} title={t.bases.title} detail={t.bases.short} onPress={() => router.push('/bases')} />
+        </Rows>
       </Section>
 
       {status.isError && !status.data ? (

@@ -5,16 +5,17 @@ import { useSettings } from '@/store/settings';
 import { localReport, phoneMetadata } from './local';
 import { localOCR } from './ocr';
 import {
-  braveReferences, catalog, googleReferences, ProviderError, states, summarize, vision,
+  braveReferences, catalog, googleReferences, ProviderError, states, summarize, tracked, vision,
   type Provider, type ProviderState, type ReferenceTopic, type References,
 } from './providers';
+import { datajud, emailBreaches, transparency } from './public-data';
 import { secure } from './secure';
 import { TEST_IMAGE } from './test-image';
 import { PURPOSES, type AnalysisResult, type Depth, type Purpose, type Source, type Step } from './types';
 
 export type { ReferenceTopic } from './providers';
-export const PROVIDERS: Provider[] = ['gemini', 'search', 'vision', 'brave'];
-export const keyFor = { gemini: 'geminiKey', search: 'geminiKey', vision: 'visionKey', brave: 'braveKey' } as const;
+export const PROVIDERS: Provider[] = ['gemini', 'search', 'vision', 'brave', 'transparency', 'datajud', 'hibp'];
+export const keyFor = { gemini: 'geminiKey', search: 'geminiKey', vision: 'visionKey', brave: 'braveKey', transparency: 'transparencyKey', datajud: 'datajudKey', hibp: 'hibpKey' } as const;
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 
 export async function getStatus() {
@@ -32,6 +33,10 @@ export async function testProvider(name: Provider): Promise<void> {
   if (name === 'search') await googleReferences(key, fastModel, fallbackModel, 'docker');
   if (name === 'brave') await braveReferences(key, 'docker');
   if (name === 'vision') await vision(key, TEST_IMAGE);
+  if (name === 'transparency') await tracked(name, undefined, () => transparency(key, 'ceis?codigoSancionado=00000000000191&pagina=1'));
+  if (name === 'datajud') await tracked(name, undefined, () => datajud(key, 'tst', { size: 0 }));
+  // Endereço de teste do próprio serviço.
+  if (name === 'hibp') await emailBreaches('account-exists@hibp-integration-tests.com', key);
 }
 
 /** Google, depois Brave, depois o catálogo do próprio app. A tela informa qual deles respondeu. */

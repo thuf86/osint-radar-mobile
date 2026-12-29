@@ -1,6 +1,6 @@
 import type { ApiState, Source } from './types';
 
-export type Provider = 'gemini' | 'search' | 'vision' | 'brave';
+export type Provider = 'gemini' | 'search' | 'vision' | 'brave' | 'transparency' | 'datajud' | 'hibp';
 export type ProviderCode =
   | 'AUTH_INVALID' | 'AUTH_FORBIDDEN' | 'MODEL_NOT_FOUND' | 'QUOTA' | 'UNAVAILABLE' | 'SERVER_ERROR' | 'BAD_REQUEST'
   | 'TIMEOUT' | 'NETWORK' | 'EMPTY_RESPONSE' | 'NO_GROUNDING' | 'VISION_ERROR' | 'INVALID_MODEL' | 'UNKNOWN';

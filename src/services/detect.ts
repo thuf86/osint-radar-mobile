@@ -2,6 +2,8 @@ import { findPhoneNumbersInText } from 'libphonenumber-js/max';
 
 export interface Detected {
   phones: string[]; emails: string[]; cpfs: number; cnpjs: string[]; ips: string[]; domains: string[]; cves: string[]; handles: string[];
+  /** Números únicos de processo judicial, só dígitos. */
+  courts: string[];
   /** Pedido explícito de pesquisa, já sem o verbo. */
   search: string | null;
 }
@@ -30,6 +32,16 @@ export function validCnpj(text: string): boolean {
   return check(12) === v[12] && check(13) === v[13];
 }
 
+/** Número único do CNJ: os dois dígitos verificadores fecham o resto 1 da divisão por 97. */
+export function validCourt(text: string): boolean {
+  const d = text.replace(/\D/g, '');
+  if (d.length !== 20) return false;
+  let r = 0;
+  for (const c of d.slice(0, 7) + d.slice(9) + d.slice(7, 9)) r = (r * 10 + Number(c)) % 97;
+  return r === 1;
+}
+
+const COURT = /(?<!\d)\d{7}-?\d{2}\.?\d{4}\.?\d\.?\d{2}\.?\d{4}(?!\d)/g;
 const EMAIL = /[A-Z0-9._%+-]+@(?:[A-Z0-9-]+\.)+[A-Z]{2,24}/gi;
 const CPF = /(?<![\d.])\d{3}\.?\d{3}\.?\d{3}-?\d{2}(?!\d)/g;
 const CNPJ = /(?<![A-Z0-9])[A-Z0-9]{2}\.?[A-Z0-9]{3}\.?[A-Z0-9]{3}\/?[A-Z0-9]{4}-?\d{2}(?![A-Z0-9])/gi;
@@ -60,6 +72,8 @@ const blank = (text: string, re: RegExp, accept: (s: string) => boolean = () => 
 export function detect(text: string, lang: 'pt' | 'en' = 'pt'): Detected {
   const emails = unique(all(EMAIL, text).map((e) => e.toLowerCase()));
   let rest = blank(text, EMAIL);
+  const courts = unique(all(COURT, rest).filter(validCourt).map((c) => c.replace(/\D/g, '')));
+  rest = blank(rest, COURT, validCourt);
   const cves = unique(all(CVE, rest).map((c) => c.toUpperCase()));
   rest = blank(rest, CVE);
   const cnpjs = unique(all(CNPJ, rest).filter(validCnpj).map((c) => c.toUpperCase().replace(/[^A-Z0-9]/g, '')));
@@ -71,14 +85,17 @@ export function detect(text: string, lang: 'pt' | 'en' = 'pt'): Detected {
   const phones = unique(phonesIn(rest, lang === 'pt' ? 'BR' : 'US').map((p) => p.number));
   const domains = unique(all(DOMAIN, rest, 1).map((d) => d.toLowerCase().replace(/^www\./, '')).filter((d) => !FILE_ENDINGS.test(d)));
   const handles = unique(all(HANDLE, rest, 1));
-  return { emails, cves, cnpjs, cpfs, ips, phones, domains, handles, search: SEARCH.exec(text)?.[1]?.trim() ?? null };
+  return { emails, courts, cves, cnpjs, cpfs, ips, phones, domains, handles, search: SEARCH.exec(text)?.[1]?.trim() ?? null };
 }
 
 /** Texto que pode sair do aparelho: telefone, CPF e e-mail viram rótulos. */
 export function maskIdentifiers(text: string, lang: 'pt' | 'en' = 'pt'): string {
   const label = lang === 'pt' ? { phone: '[telefone]', email: '[e-mail]' } : { phone: '[phone]', email: '[email]' };
-  let out = text.replace(EMAIL, label.email).replace(CPF, (m) => (validCpf(m) ? '[CPF]' : m));
-  const safe = blank(blank(out, CNPJ, validCnpj), IPV4);
+  let out = text.replace(EMAIL, label.email);
+  const keep = blank(blank(out, COURT, validCourt), CNPJ, validCnpj);
+  // Troca de trás para a frente, para as posições continuarem valendo.
+  for (const m of [...keep.matchAll(CPF)].filter((x) => validCpf(x[0])).reverse()) out = `${out.slice(0, m.index)}[CPF]${out.slice(m.index + m[0].length)}`;
+  const safe = blank(blank(blank(out, COURT, validCourt), CNPJ, validCnpj), IPV4);
   for (const p of phonesIn(safe, lang === 'pt' ? 'BR' : 'US').reverse()) out = out.slice(0, p.start) + label.phone + out.slice(p.end);
   return out;
 }

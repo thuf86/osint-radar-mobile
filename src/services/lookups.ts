@@ -1,5 +1,6 @@
 import type { Dictionary } from '../i18n/pt';
 import { isPrivateIp } from './detect.ts';
+import { kevFor } from './kev.ts';
 import { phoneMetadata } from './local.ts';
 import { ProviderError, request } from './providers.ts';
 import type { ToolResult } from './types';
@@ -8,11 +9,11 @@ import type { ToolResult } from './types';
 export interface LookupContext { t: Dictionary; lang: 'pt' | 'en'; locale: string }
 
 const host = (url: string): string => { try { return new URL(url).hostname.replace(/^www\./, ''); } catch { return ''; } };
-const link = (title: string, url: string, snippet?: string) => ({ title, url, domain: host(url), ...(snippet ? { snippet } : {}) });
-const rowsOf = (list: [string, string | number | null | undefined | false][]): [string, string][] =>
+export const link = (title: string, url: string, snippet?: string) => ({ title, url, domain: host(url), ...(snippet ? { snippet } : {}) });
+export const rowsOf = (list: [string, string | number | null | undefined | false][]): [string, string][] =>
   list.flatMap(([k, v]) => (v === null || v === undefined || v === false || v === '' ? [] : [[k, String(v)] as [string, string]]));
 
-function dateOf(value: string | undefined, locale: string): string | undefined {
+export function dateOf(value: string | undefined, locale: string): string | undefined {
   const time = value ? Date.parse(value) : NaN;
   return Number.isNaN(time) ? undefined : new Date(time).toLocaleDateString(locale, { timeZone: 'UTC' });
 }
@@ -160,22 +161,36 @@ interface Nvd {
 }
 export async function cveTool(id: string, { t, locale }: LookupContext): Promise<ToolResult> {
   const f = t.tools.fields;
-  return attempt('cve', id, 'NVD (NIST)', t, async () => {
-    const cve = (await request<Nvd>(`https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=${id}`, {}, 30_000)).vulnerabilities?.[0]?.cve;
-    if (!cve) return { rows: [], sources: [] };
-    const score = ['cvssMetricV40', 'cvssMetricV31', 'cvssMetricV30', 'cvssMetricV2'].map((k) => cve.metrics?.[k]?.[0]?.cvssData).find(Boolean);
+  // As duas fontes são independentes: sem internet, a lista da CISA guardada no aparelho ainda responde.
+  const [nvd, kev] = await Promise.all([
+    request<Nvd>(`https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=${id}`, {}, 30_000).then((r) => ({ cve: r.vulnerabilities?.[0]?.cve, error: undefined }), (error: unknown) => ({ cve: undefined, error })),
+    kevFor(id).catch(() => undefined),
+  ]);
+  const { cve } = nvd;
+  const k = kev?.entry;
+  return attempt('cve', id, 'NVD (NIST), CISA KEV', t, async () => {
+    if (nvd.error && !k) throw nvd.error;
+    if (!cve && !k) return { rows: [], sources: [] };
+    const score = ['cvssMetricV40', 'cvssMetricV31', 'cvssMetricV30', 'cvssMetricV2'].map((m) => cve?.metrics?.[m]?.[0]?.cvssData).find(Boolean);
+    const added = k?.added ?? cve?.cisaExploitAdd;
     return {
       rows: rowsOf([
-        [f.severity, score && [score.baseScore, score.baseSeverity].filter(Boolean).join(' ')], [f.published, dateOf(cve.published, locale)],
-        [f.exploited, cve.cisaExploitAdd ? `${t.result.yes} (CISA KEV, ${dateOf(cve.cisaExploitAdd, locale)})` : t.tools.notInKev],
-        [f.description, cve.descriptions?.find((d) => d.lang === 'en')?.value],
+        [f.severity, score && [score.baseScore, score.baseSeverity].filter(Boolean).join(' ')], [f.published, dateOf(cve?.published, locale)],
+        [f.exploited, added ? `${t.result.yes} (CISA KEV, ${dateOf(added, locale)})` : kev || cve ? t.tools.notInKev : undefined],
+        [f.product, k && `${k.vendor} ${k.product}`], [f.ransomware, k?.ransomware && t.result.yes], [f.action, k?.action],
+        [f.description, cve?.descriptions?.find((d) => d.lang === 'en')?.value],
       ]),
-      sources: [link(`NVD: ${id}`, `https://nvd.nist.gov/vuln/detail/${id}`), ...(cve.references ?? []).slice(0, 3).filter((r) => r.url.startsWith('https://')).map((r) => link(host(r.url), r.url))],
+      sources: [
+        ...(cve ? [link(`NVD: ${id}`, `https://nvd.nist.gov/vuln/detail/${id}`)] : []),
+        ...(k ? [link('CISA KEV', `https://www.cisa.gov/known-exploited-vulnerabilities-catalog?search_api_fulltext=${id}`)] : []),
+        ...(cve?.references ?? []).slice(0, 3).filter((x) => x.url.startsWith('https://')).map((x) => link(host(x.url), x.url)),
+      ],
+      ...(nvd.error ? { note: t.tools.nvdDown } : {}),
     };
   });
 }
 
-const plain = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+export const plain = (html: string): string => html.replace(/<[^>]+>/g, '').replace(/&quot;/g, '"').replace(/&#x27;|&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 
 export async function braveWeb(key: string, query: string, lang: 'pt' | 'en'): Promise<ToolResult['sources']> {
   const q = new URLSearchParams({ q: query, count: '6', search_lang: lang === 'pt' ? 'pt-br' : 'en', country: lang === 'pt' ? 'BR' : 'US' });
@@ -194,20 +209,20 @@ export async function wikipedia(query: string, lang: 'pt' | 'en'): Promise<ToolR
   });
   const r = await request<{ query?: { pages?: Record<string, { index: number; title: string; fullurl: string; extract?: string }> } }>(`https://${lang}.wikipedia.org/w/api.php?${q.toString()}`,
     // A Wikimedia recusa o nome genérico da biblioteca de rede do Android e pede que o app se identifique.
-    { headers: { 'User-Agent': 'OSINTRadarMobile/1.1 (Android; com.osintradar.mobile.independent)' } }, 15_000);
+    { headers: { 'User-Agent': 'OSINTRadarMobile/1.2 (Android; com.osintradar.mobile.independent)' } }, 15_000);
   return Object.values(r.query?.pages ?? {}).sort((a, b) => a.index - b.index).map((p) => link(p.title, p.fullurl, plain(p.extract ?? '')));
 }
 
 export const failed = (tool: ToolResult['tool'], target: string, origin: string, error: string): ToolResult => ({ tool, target, origin, status: 'failed', rows: [], sources: [], error });
 
-async function attempt(tool: ToolResult['tool'], target: string, origin: string, t: Dictionary, fn: () => Promise<Pick<ToolResult, 'rows' | 'sources' | 'note'>>): Promise<ToolResult> {
+export async function attempt(tool: ToolResult['tool'], target: string, origin: string, t: Dictionary, fn: () => Promise<Pick<ToolResult, 'rows' | 'sources' | 'note'>>, keyed = false): Promise<ToolResult> {
   try {
     const r = await fn();
-    return { tool, target, origin, status: r.rows.length ? 'ok' : 'empty', ...r };
+    return { tool, target, origin, status: r.rows.length || (r.sources.length && !['cve', 'cnpj', 'ip', 'certs'].includes(tool)) ? 'ok' : 'empty', ...r };
   } catch (e) {
     const code = e instanceof ProviderError ? e.code : 'UNKNOWN';
     if (e instanceof ProviderError && e.status === 404) return { tool, target, origin, status: 'empty', rows: [], sources: [] };
     // Os textos de chave recusada não servem para serviços que não usam chave.
-    return failed(tool, target, origin, code === 'QUOTA' ? t.tools.busy : ['AUTH_INVALID', 'AUTH_FORBIDDEN'].includes(code) ? t.apis.reasons.BAD_REQUEST : t.apis.reasons[code]);
+    return failed(tool, target, origin, code === 'QUOTA' ? t.tools.busy : !keyed && ['AUTH_INVALID', 'AUTH_FORBIDDEN'].includes(code) ? t.apis.reasons.BAD_REQUEST : t.apis.reasons[code]);
   }
 }

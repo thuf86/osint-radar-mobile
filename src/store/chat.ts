@@ -15,6 +15,7 @@ import { secure } from '@/services/secure';
 import { streamFetch } from '@/services/stream-fetch';
 import { discardTempFile } from '@/services/temp-files';
 import type { ToolResult } from '@/services/types';
+import { searchBases, useBases } from './bases';
 import { modelPath, useModels } from './models';
 import { findPrompt, usePrompts } from './prompts';
 import { useSettings } from './settings';
@@ -71,10 +72,11 @@ export const useChat = create<ChatState>()((set, get) => {
       finish({ status: 'writing', text, thinking });
     };
     try {
-      const [geminiKey, braveKey] = await Promise.all([secure.get('geminiKey'), secure.get('braveKey')]);
+      const [geminiKey, braveKey, transparencyKey, datajudKey] = await Promise.all([secure.get('geminiKey'), secure.get('braveKey'), secure.get('transparencyKey'), secure.get('datajudKey')]);
+      const names = useBases.getState().bases.filter((b) => b.enabled).map((b) => b.name);
       const { tools: fresh, engineSearch } = await runTools(question.text, {
         t: dictionary(lang), lang, locale: lang === 'pt' ? 'pt-BR' : 'en-US', web: settings.chatWeb, onlyTools: engine === 'none',
-        engineSearches: cloud && geminiKey !== null, braveKey, ...(image ? { image: { read: () => localOCR(image.uri), share: image.share } } : {}),
+        engineSearches: cloud && geminiKey !== null, braveKey, transparencyKey, datajudKey, bases: names.length ? { names, search: searchBases } : null, ...(image ? { image: { read: () => localOCR(image.uri), share: image.share } } : {}),
       }, (done) => { if (!mine.signal.aborted) finish({ tools: [...kept, ...done] }); });
       const tools = [...kept, ...fresh];
       if (mine.signal.aborted) return finish({ status: 'stopped', tools });

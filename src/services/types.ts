@@ -27,7 +27,8 @@ interface Base<K extends Kind, D> {
 }
 export type AnalysisResult = Base<'phone', PhoneData> | Base<'username', UsernameData> | Base<'image', ImageData>;
 
-export type ToolName = 'phone' | 'domain' | 'ip' | 'cnpj' | 'cve' | 'web' | 'ocr' | 'profile' | 'privacy';
+export type ToolName = 'phone' | 'domain' | 'ip' | 'cnpj' | 'cve' | 'web' | 'ocr' | 'profile' | 'privacy'
+  | 'sanctions' | 'contracts' | 'gazette' | 'court' | 'certs' | 'breach' | 'base';
 /** Resultado de uma consulta feita dentro da conversa. Só fatos do aparelho ou de fontes identificadas. */
 export interface ToolResult {
   tool: ToolName;
@@ -41,4 +42,6 @@ export interface ToolResult {
   error?: string;
   /** Conteúdo que fica no aparelho: nunca segue para um modelo na nuvem. */
   local?: boolean;
+  /** Falta cadastrar uma chave em Ajustes. */
+  setup?: boolean;
 }

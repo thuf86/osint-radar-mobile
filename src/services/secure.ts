@@ -8,7 +8,7 @@ import { Platform } from 'react-native';
 const memory = new Map<string, string>();
 const web = Platform.OS === 'web';
 
-export type SecureKey = 'geminiKey' | 'visionKey' | 'braveKey' | 'dbKey';
+export type SecureKey = 'geminiKey' | 'visionKey' | 'braveKey' | 'transparencyKey' | 'datajudKey' | 'hibpKey' | 'dbKey' | 'basesKey';
 
 export const secure = {
   get: async (key: SecureKey): Promise<string | null> =>
