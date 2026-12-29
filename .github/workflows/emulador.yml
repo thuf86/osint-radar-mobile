@@ -67,7 +67,7 @@ jobs:
           keytool -genkeypair -noprompt -keystore teste.jks -storepass teste123 -alias t -keyalg RSA -keysize 2048 -validity 30 -dname CN=Teste
           java -jar saida/ferramentas/apksigner.jar sign --ks teste.jks --ks-pass pass:teste123 --out teste.apk saida/app-universal-release-unsigned.apk
           if [ '${{ matrix.mode }}' = atualiza ]; then
-            gh release download ci-51902898062 --dir antiga --pattern app-universal-release-unsigned.apk
+            gh release download ci-52413561152 --dir antiga --pattern app-universal-release-unsigned.apk
             java -jar saida/ferramentas/apksigner.jar sign --ks teste.jks --ks-pass pass:teste123 --out antiga.apk antiga/app-universal-release-unsigned.apk
           fi
           pip install --quiet pillow && sudo apt-get install -y -qq poppler-utils > /dev/null

@@ -454,12 +454,12 @@ def open_api(name):
 
 
 def upgrade_flow():
-    """Instala a 1.0.0, ativa o histórico cifrado, instala esta versão por cima e confere se nada se perdeu."""
+    """Instala a 1.1.0, ativa o histórico cifrado, instala esta versão por cima e confere se nada se perdeu."""
     adb('install', 'antiga.apk', timeout=240, check=True)
     network(False)
     start('Pesquisa em fontes abertas', 180)
     tap('^Todas$'); tap('^Li e aceito'); tap('^Continuar$')
-    wait('Modo independente')
+    wait('Pergunte ou peça')
 
     def old_tab(name):
         x, y = center(next(n for n in match(f'^{name}(,|$)') if center(n)[1] > size()[1] * 0.85))
@@ -469,7 +469,7 @@ def upgrade_flow():
     x, y = center(match('^Histórico cifrado$', checkable='true')[0])
     touch(x, y); time.sleep(3)
     shot('antiga-ajustes')
-    old_tab('Painel')
+    old_tab('Ferramentas')
     tap('^Analisar telefone\\.')
     fill('+55 65 99999-9999')
     tap('^Analisar telefone$', index=-1)
@@ -485,7 +485,7 @@ def upgrade_flow():
     home_tab('Histórico')
     bring('oculto', timeout=20)
     shot('nova-historico')
-    results.append({'teste': 'Atualização da 1.0.0 para esta versão', 'resultado': 'aprovado', 'detalhe': 'histórico cifrado e ajustes mantidos'})
+    results.append({'teste': 'Atualização da 1.1.0 para esta versão', 'resultado': 'aprovado', 'detalhe': 'histórico cifrado e ajustes mantidos'})
     json.dump(results, open(f'{OUT}/resultados.json', 'w'), ensure_ascii=False, indent=1)
     print(results, flush=True)
     sys.exit(0)
@@ -630,7 +630,7 @@ def _():
     network(True)
     seen, bad = [], []
     # CNPJ do Banco do Brasil. Um serviço público fora do ar é registrado, não escondido.
-    for text, proof in (('example.com', '^Registrador$'), ('8.8.8.8', '^Rede$'), ('CVE-2021-44228', '^Gravidade$'), ('CNPJ 00.000.000/0001-91', '^Situação$'), ('Pesquisar marco civil da internet', 'wikipedia\\.org')):
+    for text, proof in (('example.com', '^Registrador$'), ('8.8.8.8', '^Rede$'), ('CVE-2021-44228', '^Gravidade$'), ('CNPJ 00.000.000/0001-91', '^Situação$'), ('Pesquisar marco civil da internet', 'wikipedia\\.org'), ('Licitacoes de merenda escolar', 'pncp\\.gov\\.br'), ('Vazamentos da Adobe', 'haveibeenpwned\\.com'), ('Diario oficial sobre concessao rodovia', 'queridodiario|Publicações encontradas')):
         ask(text)
         end = time.time() + 60
         while time.time() < end and not match('^Origem: '):
@@ -648,8 +648,83 @@ def _():
         if not ok:
             seen.append(f'{text}: {[label(n) for n in nodes() if label(n)][:14]}')
     network(False)
-    assert len(bad) <= 1, f'sem resultado: {bad}. {seen}'
+    assert len(bad) <= 2, f'sem resultado: {bad}. {seen}'
     return '; '.join(seen)
+
+
+def pick_document(name):
+    """Escolhe um arquivo no seletor do Android, que abre em Recentes ou em Downloads conforme a versão."""
+    end = time.time() + 60
+    while time.time() < end:
+        hit = [n for n in nodes() if name in label(n)]
+        if hit:
+            x, y = center(hit[0]); touch(x, y); time.sleep(3)
+            return
+        menu = match('Mostrar raízes|Show roots|Navegação|Open navigation|Abrir gaveta')
+        if menu:
+            x, y = center(menu[0]); touch(x, y); time.sleep(2)
+            roots = match('^Downloads?$')
+            if roots:
+                x, y = center(roots[-1]); touch(x, y); time.sleep(2)
+        time.sleep(2)
+    shot('seletor')
+    raise AssertionError(f'arquivo não apareceu no seletor: {[label(n) for n in nodes() if label(n)][:30]}')
+
+
+@step('Minhas bases: triagem, gravação cifrada e pesquisa pelo chat')
+def _():
+    files = {
+        'fornecedores.csv': 'Empresa;CNPJ;Telefone;Produto\nParafusos Teste Ltda;11.222.333/0001-81;(65) 99999-9999;Parafuso sextavado\nCabos Teste SA;12.ABC.345/01DE-35;(65) 98888-7777;Cabo de rede\n',
+        'vazada.csv': 'email;senha\nana@teste.com;segredo1\nbia@teste.com;segredo2\n',
+    }
+    for name, text in files.items():
+        open(f'{OUT}/{name}', 'w').write(text)
+        adb('push', f'{OUT}/{name}', f'/sdcard/Download/{name}', check=True)
+        sh(f'am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/{name}')
+    network(False)
+    home_tab('Ajustes')
+    tap('^Minhas bases')
+    tap('^Adicionar base$')
+    pick_document('vazada.csv')
+    wait('tem senhas ou códigos de acesso', timeout=30)
+    shot('base-recusada')
+    tap('^Adicionar base$')
+    pick_document('fornecedores.csv')
+    wait('^2 linhas prontas', timeout=30)
+    wait('Telefone \\(telefone\\)')
+    shot('base-triagem')
+    tap('^Salvar$')
+    wait('^fornecedores\\. 2 linhas', timeout=30)
+    engine('^Só consultas')
+    ask('quem vende parafuso na base fornecedores')
+    bring('Parafuso sextavado', timeout=30)
+    shot('base-no-chat')
+    assert not match('99999-9999'), 'o telefone não foi retirado'
+    if ROOT:
+        db = sh(f'find {DATA} -name radar-bases.db').strip()
+        adb('pull', db, f'{OUT}/bases.db', check=True)
+        raw = open(f'{OUT}/bases.db', 'rb').read()
+        assert len(raw) > 4000 and b'arafuso' not in raw and not raw.startswith(b'SQLite format 3'), 'base legível no banco'
+    home_tab('Ajustes')
+    tap('^Minhas bases')
+    tap('^fornecedores')
+    tap('^Apagar base$', index=-1)
+    wait('^Nenhuma base adicionada')
+    return 'arquivo com senhas recusado; telefone retirado; linha achada pelo chat; banco cifrado'
+
+
+@step('Vazamentos: senha conferida sem sair do aparelho e serviço pelo nome')
+def _():
+    network(True)
+    home_tab('Ferramentas')
+    tap('^Vazamentos')
+    fill('password')
+    tap('^Conferir$')
+    bring('^Essa senha aparece ', timeout=40)
+    shot('vazamentos')
+    detail = [label(n) for n in match('^Essa senha aparece ')]
+    network(False)
+    return str(detail)
 
 
 @step('Modelo no aparelho: veredito, download, SHA-256 e instalação')
