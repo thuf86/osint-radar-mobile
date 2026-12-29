@@ -14,6 +14,7 @@ show(await wikipedia('marco civil da internet', 'pt').catch(String));
 show(await contractsTool('00000000000191', c));
 show(await tendersTool('merenda escolar', c));
 show(await gazetteTool('concessão rodovia', c));
+show(await gazetteTool('drones', c));
 show(await certsTool('registro.br', c));
 show(await breachTool('Adobe', c));
 show(['senha comum em vazamentos', await pwnedCount('5BAA61E4C9B93F3F0682250B6CF8331B7EE68FD8').catch(String)]);

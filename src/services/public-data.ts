@@ -5,13 +5,18 @@ import type { ToolResult } from './types';
 /** Bases públicas brasileiras e de segurança. Só empresas, órgãos, processos por número e dados técnicos: nunca pessoas. */
 export const AGENT = 'OSINTRadarMobile/1.2 (Android; com.osintradar.mobile.independent)';
 const agent = { 'User-Agent': AGENT };
-/** Serviços do governo derrubam conexões de vez em quando; uma segunda tentativa costuma bastar. */
+const pause = (ms: number): Promise<void> => new Promise((resolve) => { setTimeout(resolve, ms); });
+/** Serviços do governo derrubam conexões com frequência; insistir um pouco costuma bastar. Recusa e cota não são repetidas. */
 async function retry<T>(url: string, init: RequestInit, timeout: number): Promise<T> {
-  try { return await request<T>(url, init, timeout); } catch (e) {
-    if (e instanceof ProviderError && (e.code === 'NETWORK' || e.status >= 500)) return request<T>(url, init, timeout);
-    throw e;
+  for (let attempt = 0; ; attempt++) {
+    try { return await request<T>(url, init, timeout); } catch (e) {
+      if (attempt >= 3 || !(e instanceof ProviderError) || !(e.code === 'NETWORK' || e.status >= 500)) throw e;
+      await pause(500 * (attempt + 1));
+    }
   }
 }
+/** Une as partes em frases, sem repetir o ponto que o texto original já traz. */
+const sentences = (parts: (string | undefined | false)[]): string => parts.filter((x): x is string => Boolean(x)).map((x) => x.trim().replace(/[.\s]+$/, '')).filter(Boolean).join('. ');
 const money = (v: number | string | null | undefined, locale: string): string | undefined =>
   (typeof v === 'number' && v > 0 ? v.toLocaleString(locale, { style: 'currency', currency: 'BRL' }) : undefined);
 const missingKey = (tool: ToolResult['tool'], target: string, origin: string, note: string): ToolResult => ({ tool, target, origin, status: 'blocked', rows: [], sources: [], note, setup: true });
@@ -61,9 +66,9 @@ export async function contractsTool(cnpj: string, { t, locale }: LookupContext):
     const items = ((await pncp(cnpj, 'contrato', 50, 'todos')).items ?? []).filter((x) => x.fornecedor_ni === cnpj).slice(0, 6);
     return {
       rows: [],
-      sources: items.map((x) => link(`${x.title ?? ''}: ${x.orgao_nome ?? ''}`.slice(0, 150), pncpUrl(x.item_url), [
+      sources: items.map((x) => link(`${x.title ?? ''}: ${x.orgao_nome ?? ''}`.slice(0, 150), pncpUrl(x.item_url), sentences([
         plain(x.description ?? '').slice(0, 260), money(x.valor_global, locale), [dateOf(x.data_assinatura ?? undefined, locale), dateOf(x.data_fim_vigencia ?? undefined, locale)].filter(Boolean).join(' – '),
-      ].filter(Boolean).join('. '))),
+      ]))),
       note: t.tools.contractsNote,
     };
   });
@@ -74,10 +79,10 @@ export async function tendersTool(query: string, { t, locale }: LookupContext): 
     const items = (await pncp(query, 'edital', 6, 'recebendo_proposta')).items ?? [];
     return {
       rows: [],
-      sources: items.map((x) => link(`${x.title ?? ''}: ${x.orgao_nome ?? ''}`.slice(0, 150), pncpUrl(x.item_url), [
+      sources: items.map((x) => link(`${x.title ?? ''}: ${x.orgao_nome ?? ''}`.slice(0, 150), pncpUrl(x.item_url), sentences([
         plain(x.description ?? '').slice(0, 260), [x.municipio_nome, x.uf].filter(Boolean).join(' / '), x.modalidade_licitacao_nome,
         x.data_fim_vigencia ? `${t.tools.fields.deadline}: ${dateOf(x.data_fim_vigencia, locale)}` : '',
-      ].filter(Boolean).join('. '))),
+      ]))),
       note: t.tools.tendersNote,
     };
   });
@@ -87,9 +92,15 @@ export async function tendersTool(query: string, { t, locale }: LookupContext): 
 interface Gazettes { total_gazettes?: number; gazettes?: { date?: string; url?: string; territory_name?: string; state_code?: string; excerpts?: string[] }[] }
 export async function gazetteTool(query: string, { t, locale }: LookupContext): Promise<ToolResult> {
   return attempt('gazette', query, t.tools.gazetteOrigin, t, async () => {
-    const q = new URLSearchParams({ querystring: query.split(/\s+/).map((w) => (/^[\p{L}\p{N}]+$/u.test(w) ? w : `"${w.replace(/"/g, '')}"`)).join(' + '), excerpt_size: '300', number_of_excerpts: '1', size: '6', sort_by: 'descending_date' }).toString();
-    const r = await request<Gazettes>(`https://api.queridodiario.org.br/gazettes?${q}`, { headers: agent }, 30_000)
-      .catch(() => request<Gazettes>(`https://queridodiario.ok.org.br/api/gazettes?${q}`, { headers: agent }, 30_000));
+    const words = query.split(/\s+/).map((w) => w.replace(/["~*+|()-]/g, ' ').trim()).filter(Boolean);
+    const search = async (querystring: string): Promise<Gazettes> => {
+      const q = new URLSearchParams({ querystring, excerpt_size: '300', number_of_excerpts: '1', size: '6', sort_by: 'descending_date' }).toString();
+      return request<Gazettes>(`https://api.queridodiario.org.br/gazettes?${q}`, { headers: agent }, 30_000)
+        .catch(() => request<Gazettes>(`https://queridodiario.ok.org.br/api/gazettes?${q}`, { headers: agent }, 30_000));
+    };
+    // Um diário tem centenas de páginas: palavras próximas valem mais do que palavras soltas no mesmo documento.
+    let r = await search(words.length > 1 ? `"${words.join(' ')}"~8` : words[0] ?? query);
+    if (!r.total_gazettes && words.length > 1) r = await search(words.map((w) => `"${w}"`).join(' + '));
     return {
       rows: r.total_gazettes ? [[t.tools.fields.total, r.total_gazettes.toLocaleString(locale)]] : [],
       sources: (r.gazettes ?? []).filter((g) => g.url?.startsWith('https://')).map((g) => link(`${g.territory_name} / ${g.state_code}, ${dateOf(g.date, locale)}`, g.url!, plain(g.excerpts?.[0] ?? '').slice(0, 320))),

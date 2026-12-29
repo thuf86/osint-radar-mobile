@@ -96,7 +96,7 @@ test('diários e certificados', async () => {
   await withFetch({ queridodiario: { total_gazettes: 2, gazettes: [{ date: '2026-12-23', url: 'https://data.teste/x.pdf', territory_name: 'Areal', state_code: 'RJ', excerpts: ['a\n\n  b'] }, { date: '2026-01-01', url: 'javascript:1' }] }, certspotter: [{ dns_names: ['a.exemplo.com', 'exemplo.com', 'outro.com'], issuer: { friendly_name: 'CA' }, not_before: '2026-10-01T00:00:00Z', not_after: '2027-01-01T00:00:00Z' }] }, async (calls) => {
     const g = await gazetteTool('concessão rodovia', c);
     assert.deepEqual([g.sources.length, g.sources[0]!.title, g.sources[0]!.snippet], [1, 'Areal / RJ, 23/12/2026', 'a b']);
-    assert.match(calls[0]!.url, /querystring=concess%C3%A3o\+%2B\+rodovia/);
+    assert.match(calls[0]!.url, /querystring=%22concess%C3%A3o\+rodovia%22%7E8/);
     assert.equal(Object.fromEntries((await certsTool('exemplo.com', c)).rows)['Nomes'], 'a.exemplo.com, exemplo.com');
   });
 });
