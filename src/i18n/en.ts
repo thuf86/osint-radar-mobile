@@ -174,6 +174,7 @@ export const en: Dictionary = {
     courtKey: 'To look up cases by number, add the CNJ public key.', courtUnknown: 'The court in that number is not in DataJud.', courtNote: 'Public progress, without party names. The official status is on the court site.',
     certsMore: 'Full list on crt.sh', certsNote: 'Names that received a public certificate. It does not mean they are online.',
     breachNote: 'Shows the breach, never the breached data. Dates and numbers are from Have I Been Pwned.',
+    openPncp: 'Search on the PNCP site', openGazette: 'Search on the Querido Diário site',
     baseOrigin: 'Database added by you', baseFailed: 'Your databases could not be read.',
     fields: {
       deadline: 'Bids until', total: 'Publications found', court: 'Court and level', caseClass: 'Class', subjects: 'Subjects', judge: 'Judging body', started: 'Filed', movements: 'Latest events',

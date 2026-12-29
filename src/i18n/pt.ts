@@ -172,6 +172,7 @@ export const pt = {
     courtKey: 'Para consultar processos pelo número, cadastre a chave pública do CNJ.', courtUnknown: 'O tribunal desse número não está no DataJud.', courtNote: 'Andamento público, sem o nome das partes. A situação oficial está no site do tribunal.',
     certsMore: 'Lista completa no crt.sh', certsNote: 'Nomes que já receberam certificado público. Não significa que estejam no ar.',
     breachNote: 'Mostra o vazamento, nunca os dados vazados. Datas e números são do Have I Been Pwned.',
+    openPncp: 'Pesquisar no site do PNCP', openGazette: 'Pesquisar no site do Querido Diário',
     baseOrigin: 'Base adicionada por você', baseFailed: 'Não foi possível ler as suas bases.',
     fields: {
       deadline: 'Propostas até', total: 'Publicações encontradas', court: 'Tribunal e grau', caseClass: 'Classe', subjects: 'Assuntos', judge: 'Órgão julgador', started: 'Ajuizado em', movements: 'Últimos andamentos',

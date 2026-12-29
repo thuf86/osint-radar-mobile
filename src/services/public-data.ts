@@ -21,6 +21,12 @@ const money = (v: number | string | null | undefined, locale: string): string | 
   (typeof v === 'number' && v > 0 ? v.toLocaleString(locale, { style: 'currency', currency: 'BRL' }) : undefined);
 const missingKey = (tool: ToolResult['tool'], target: string, origin: string, note: string): ToolResult => ({ tool, target, origin, status: 'blocked', rows: [], sources: [], note, setup: true });
 
+/** Quando o serviço não responde ao app, o site oficial ainda pode abrir no navegador com a mesma pesquisa. */
+const orOpen = async (result: Promise<ToolResult>, title: string, url: string): Promise<ToolResult> => {
+  const r = await result;
+  return r.status === 'failed' ? { ...r, sources: [link(title, url)] } : r;
+};
+
 // ---- Portal da Transparência: empresas punidas ou impedidas
 interface Sanction {
   dataInicioSancao?: string; dataFimSancao?: string; tipoSancao?: { descricaoResumida?: string }; orgaoSancionador?: { nome?: string; siglaUf?: string };
@@ -61,7 +67,7 @@ const pncp = (q: string, kind: 'contrato' | 'edital', size: number, status: stri
 const pncpUrl = (path = ''): string => `https://pncp.gov.br/app${path.replace(/^\/compras\//, '/editais/')}`;
 
 export async function contractsTool(cnpj: string, { t, locale }: LookupContext): Promise<ToolResult> {
-  return attempt('contracts', formatCnpj(cnpj), 'PNCP', t, async () => {
+  return orOpen(attempt('contracts', formatCnpj(cnpj), 'PNCP', t, async () => {
     // A busca também devolve contratos em que o CNPJ é o órgão comprador: aqui interessam os que ele vendeu.
     const items = ((await pncp(cnpj, 'contrato', 50, 'todos')).items ?? []).filter((x) => x.fornecedor_ni === cnpj).slice(0, 6);
     return {
@@ -71,11 +77,11 @@ export async function contractsTool(cnpj: string, { t, locale }: LookupContext):
       ]))),
       note: t.tools.contractsNote,
     };
-  });
+  }), t.tools.openPncp, `https://pncp.gov.br/app/contratos?q=${cnpj}&pagina=1`);
 }
 
 export async function tendersTool(query: string, { t, locale }: LookupContext): Promise<ToolResult> {
-  return attempt('contracts', query, 'PNCP', t, async () => {
+  return orOpen(attempt('contracts', query, 'PNCP', t, async () => {
     const items = (await pncp(query, 'edital', 6, 'recebendo_proposta')).items ?? [];
     return {
       rows: [],
@@ -85,13 +91,13 @@ export async function tendersTool(query: string, { t, locale }: LookupContext): 
       ]))),
       note: t.tools.tendersNote,
     };
-  });
+  }), t.tools.openPncp, `https://pncp.gov.br/app/editais?q=${encodeURIComponent(query)}&status=recebendo_proposta&pagina=1`);
 }
 
 // ---- Querido Diário
 interface Gazettes { total_gazettes?: number; gazettes?: { date?: string; url?: string; territory_name?: string; state_code?: string; excerpts?: string[] }[] }
 export async function gazetteTool(query: string, { t, locale }: LookupContext): Promise<ToolResult> {
-  return attempt('gazette', query, t.tools.gazetteOrigin, t, async () => {
+  return orOpen(attempt('gazette', query, t.tools.gazetteOrigin, t, async () => {
     const words = query.split(/\s+/).map((w) => w.replace(/["~*+|()-]/g, ' ').trim()).filter(Boolean);
     const search = async (querystring: string): Promise<Gazettes> => {
       const q = new URLSearchParams({ querystring, excerpt_size: '300', number_of_excerpts: '1', size: '6', sort_by: 'descending_date' }).toString();
@@ -109,7 +115,7 @@ export async function gazetteTool(query: string, { t, locale }: LookupContext): 
       sources: (r.gazettes ?? []).filter((g) => g.url?.startsWith('https://')).map((g) => link(`${g.territory_name} / ${g.state_code}, ${dateOf(g.date, locale)}`, g.url!, plain(g.excerpts?.[0] ?? '').slice(0, 320))),
       note: t.tools.gazetteNote,
     };
-  });
+  }), t.tools.openGazette, `https://queridodiario.ok.org.br/pesquisa?term=${encodeURIComponent(query)}`);
 }
 
 // ---- DataJud (CNJ): processo pelo número único
