@@ -1,4 +1,68 @@
-# Relatório técnico: OSINT Radar Mobile 1.0.0
+# Relatório técnico: OSINT Radar Mobile 1.1.0
+
+Situação em 28/12/2026: **APK de release compilado, assinado e validado.** Compilação no GitHub Actions, assinatura fora dele. As seções sobre a 1.0.0 ficam no fim.
+
+## APKs
+
+| | ARM64 (recomendado) | Universal |
+|---|---|---|
+| Arquivo | `OSINT-Radar-Mobile-v1.1.0.apk` | `OSINT-Radar-Mobile-v1.1.0-universal.apk` |
+| Tamanho | 134.078.398 bytes (127,9 MB) | 214.194.268 bytes (204,3 MB) |
+| Arquiteturas | arm64-v8a | arm64-v8a, x86_64 |
+| SHA-256 | `dbcd5848fca3247487cdcb2119ca85953ad8ff15ad7ce15f1b8d4fc2b49ff9dd` | `5dcc33eaca7f96e233bc0fded057107f65ffffc3ba61a2f7b99663b7c0791a65` |
+
+- Versão 1.1.0, código 3, mesmo pacote e mesma chave da 1.0.0: instala por cima.
+- Android 7.0 (API 24) ou superior, só 64 bits; alvo API 36. Bibliotecas alinhadas a 16 KB.
+- Assinatura v2 e v3. Certificado SHA-256: `8ef916644f1bd323a2ab0c69a6074adea9ff5dbdb9a3999658b1f64a96164247`.
+- Permissões: as mesmas da 1.0.0 (câmera, internet, estado da rede e biometria).
+- O tamanho dobrou por causa da llama.cpp, em quatro variantes para processadores diferentes.
+
+## O que entrou
+
+- **Chat** como tela inicial. As consultas são escolhidas por regras, não pelo modelo: funcionam igual com qualquer modelo ou sem nenhum. O modelo só escreve, com os resultados numerados como contexto.
+- **Consultas:** domínio (RDAP do registro oficial, DNS, Internet Archive), IP (RDAP), CNPJ (BrasilAPI, com Minha Receita de reserva), CVE (NVD) e web (Brave; Google pelo Gemini; Wikipédia sem chave). Titular de domínio, sócios e CPF nunca são lidos.
+- **Modelos no aparelho:** llama.rn 0.13.1, só processador. Catálogo, busca no Hugging Face e importação de GGUF; veredito de memória, espaço e formato antes de baixar; SHA-256 conferido.
+- **System prompts:** quatro prontos, mais a opção sem nenhum, e os criados pela pessoa. O app acrescenta só a data e, quando há consulta, os dados dela.
+- **Conversas:** temporárias por padrão; guardadas em SQLCipher se a pessoa ativar. Copiar, parar, gerar de novo e PDF.
+- **Privacidade:** telefone, e-mail e CPF são ocultados antes do Gemini e nunca viram busca. Texto lido de imagem e respostas de modelo local não vão para a nuvem.
+
+## Falhas encontradas nos testes e corrigidas
+
+| Falha | Correção |
+|---|---|
+| `rdap.org` recusava consultas (403) | Consulta direta aos registros oficiais, pela lista da IANA |
+| Wikipédia recusava o nome genérico da biblioteca de rede do Android (403) | O app se identifica |
+| BrasilAPI recusa algumas redes (403) | Segunda fonte com a mesma base |
+| Teclado continuava aberto e cobria a resposta | Fecha ao enviar |
+| Alerta novo no `node-forge`, ferramenta de compilação | Atualizado; `npm audit` em 0 |
+
+## Testes da 1.1.0
+
+| Verificação | Resultado |
+|---|---|
+| Typecheck, testes automáticos, `npm audit`, Expo Doctor | aprovado; 44 de 44; 0; 21 de 21 |
+| As 7 sugestões de modelo no Hugging Face | existem, abertas e com tamanho conferido |
+| Android 14, teste completo | 27 de 29 (veja abaixo) |
+| Android 14, animações ligadas: aceite e gravação de chave | aprovado |
+| Android 14, instalação por cima da 1.0.0 | aprovado; histórico cifrado mantido |
+| Android 8 e Android 16 (páginas de 16 KB), fluxo básico | 7 de 7 em cada |
+
+No teste completo, o Qwen 3.5 0.8B sem censura foi baixado, conferido, usado em modo avião e apagado. As duas reprovações foram do roteiro de teste, não do app:
+
+- **Teclado:** nessa rodada o teclado do emulador não abriu. O mesmo passo foi aprovado no Android 8 e no 16.
+- **Botão Parar:** o system prompt do passo anterior fez o modelo responder uma palavra, e não havia o que parar. O passo foi aprovado na rodada anterior, com o Qwen comum. Depois da entrega o roteiro foi corrigido, mas não foi executado de novo.
+
+**Não testado:** celular físico, modelos de 2B ou mais, importação de GGUF, Gemini e Brave com chave válida, digital e rosto. A velocidade no emulador (6 a 17 tokens por segundo no 0.8B) não serve de previsão para um celular.
+
+## Limitações da 1.1.0
+
+- O veredito de memória é uma estimativa; com muitos apps abertos, um modelo "pesado" pode não abrir.
+- Modelos pequenos erram e inventam. Os cartões de consulta são a informação confiável.
+- Pedidos ao Hugging Face e às fontes revelam a elas o endereço de rede do aparelho.
+
+---
+
+# Versão 1.0.0
 
 Situação em 26/12/2026: **APK de release compilado, assinado e validado.** Compilação no GitHub Actions, assinatura fora dele.
 

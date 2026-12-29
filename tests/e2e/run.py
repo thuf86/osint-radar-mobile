@@ -601,9 +601,15 @@ def _():
     before = box(field())[3]
     sh('settings put secure show_ime_with_hard_keyboard 1')
     try:
-        x, y = center(field())
-        touch(x, y)
-        time.sleep(4)
+        # O teclado do sistema demora a perceber a mudança do ajuste; toca de novo se ele não abrir.
+        for _i in range(4):
+            time.sleep(3)
+            x, y = center(field())
+            touch(x, y)
+            time.sleep(4)
+            if box(field())[3] < before:
+                break
+            restart('Pergunte ou peça')
         shot('teclado')
         after = box(field())[3]
         assert after < before - size()[1] * 0.15, f'o campo não subiu: {before} para {after} (ou o teclado não abriu)'
@@ -712,8 +718,12 @@ def _():
     ask('Resuma o que consta sobre o telefone +55 65 99999-9999')
     bring('tokens por segundo', timeout=420)
     shot('consulta-e-modelo')
+    # Com o prompt do passo anterior a resposta seria uma palavra só, e não haveria o que parar.
+    tap('^Nova conversa$')
+    tap('^System prompt: ')
+    tap('^Analista OSINT')
     x, y = ask('Escreva um texto muito longo sobre a historia da internet, com vinte paragrafos.')
-    time.sleep(12)
+    time.sleep(8)
     shot('escrevendo')
     touch(x, y)
     bring('^Resposta interrompida', timeout=60)
