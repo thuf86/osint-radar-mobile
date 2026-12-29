@@ -42,7 +42,7 @@ Situação em 28/12/2026: **APK de release compilado, assinado e validado.** Com
 |---|---|
 | Typecheck, testes automáticos, `npm audit`, Expo Doctor | aprovado; 44 de 44; 0; 21 de 21 |
 | As 7 sugestões de modelo no Hugging Face | existem, abertas e com tamanho conferido |
-| Android 14, teste completo | 27 de 29 (veja abaixo) |
+| Android 14, teste completo | 28 de 30 (veja abaixo) |
 | Android 14, animações ligadas: aceite e gravação de chave | aprovado |
 | Android 14, instalação por cima da 1.0.0 | aprovado; histórico cifrado mantido |
 | Android 8 e Android 16 (páginas de 16 KB), fluxo básico | 7 de 7 em cada |
