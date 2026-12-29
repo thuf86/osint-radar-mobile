@@ -5,6 +5,7 @@ import android.app.DownloadManager
 import android.content.Context
 import android.database.Cursor
 import android.net.Uri
+import android.provider.OpenableColumns
 import expo.modules.kotlin.exception.CodedException
 import expo.modules.kotlin.exception.Exceptions
 import expo.modules.kotlin.modules.Module
@@ -130,6 +131,22 @@ class RadarDeviceModule : Module() {
       if (!part.renameTo(target)) throw DeviceException("RENAME", "Não foi possível guardar o modelo")
       downloads.remove(id.toLong())
       target.length().toDouble()
+    }
+
+    /** Nome e tamanho que a pessoa vê no seletor. O endereço content:// traz só um código interno. */
+    AsyncFunction("describe") { uri: String ->
+      val parsed = Uri.parse(uri)
+      var name: String? = null
+      var size: Long? = null
+      if (parsed.scheme == "content") {
+        context.contentResolver.query(parsed, arrayOf(OpenableColumns.DISPLAY_NAME, OpenableColumns.SIZE), null, null, null)?.use { cursor ->
+          if (cursor.moveToFirst()) {
+            name = cursor.getString(0)
+            if (!cursor.isNull(1)) size = cursor.getLong(1)
+          }
+        }
+      }
+      mapOf("name" to (name ?: parsed.lastPathSegment?.substringAfterLast('/') ?: ""), "size" to (size?.toDouble() ?: -1.0))
     }
 
     AsyncFunction("importModel") { uri: String, name: String ->

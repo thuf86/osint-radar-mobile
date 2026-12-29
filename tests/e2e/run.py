@@ -713,6 +713,23 @@ def _():
     return 'arquivo com senhas recusado; telefone retirado; linha achada pelo chat; banco cifrado'
 
 
+@step('Importar arquivo GGUF do aparelho', full=True)
+def _():
+    # Só a importação é testada: o arquivo tem a assinatura do formato, mas não é um modelo de verdade.
+    open(f'{OUT}/teste-Q4_K_M.gguf', 'wb').write(b'GGUF' + bytes(4096))
+    adb('push', f'{OUT}/teste-Q4_K_M.gguf', '/sdcard/Download/teste-Q4_K_M.gguf', check=True)
+    sh('am broadcast -a android.intent.action.MEDIA_SCANNER_SCAN_FILE -d file:///sdcard/Download/teste-Q4_K_M.gguf')
+    home_tab('Ajustes')
+    tap('^Modelos no aparelho')
+    tap('^Importar arquivo GGUF$')
+    pick_document('teste-Q4_K_M.gguf')
+    bring('^teste\\. Q4_K_M', timeout=30)
+    shot('gguf-importado')
+    tap('^teste\\. Q4_K_M')
+    tap('^Apagar modelo$')
+    wait('^Modelo apagado$')
+
+
 @step('Vazamentos: senha conferida sem sair do aparelho e serviço pelo nome')
 def _():
     network(True)

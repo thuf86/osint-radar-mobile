@@ -1,5 +1,4 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
-import { File } from 'expo-file-system';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, Pressable, Switch, View } from 'react-native';
 import { Badge, type BadgeTone } from '@/components/Badge';
@@ -15,7 +14,7 @@ import { Screen } from '@/components/Screen';
 import { Txt } from '@/components/Txt';
 import { fill, useLocale, useT } from '@/i18n';
 import { localModels } from '@/services/device';
-import { withExternalActivity } from '@/services/external-activity';
+import { pickFile } from '@/services/pick-file';
 import { canInstall, CATALOG, fitFor, formatSize, listFiles, localName, modelInfo, recommend, repoFrom, searchModels, type Fit, type ModelFile } from '@/services/hub';
 import { ProviderError } from '@/services/providers';
 import { limits, useModels, type InstalledModel } from '@/store/models';
@@ -49,13 +48,13 @@ export default function ModelsScreen() {
   } });
   const find = () => { if (query.trim()) search.mutate(query); };
 
-  const pickFile = async () => {
+  const addFile = async () => {
     try {
-      const result = await withExternalActivity(() => File.pickFileAsync({ mimeTypes: ['*/*'] }));
-      if (result.canceled) return;
-      if (!/\.gguf$/i.test(result.result.name)) return toast(t.models.importFailed, 'error');
+      const file = await pickFile();
+      if (!file) return;
+      if (!/\.gguf$/i.test(file.name)) return toast(t.models.importFailed, 'error');
       setImporting(true);
-      await importFile(result.result.uri, result.result.name);
+      await importFile(file.uri, file.name);
       toast(t.models.imported, 'ok');
     } catch {
       toast(t.models.importFailed, 'error');
@@ -111,7 +110,7 @@ export default function ModelsScreen() {
             ))}
           </Rows>
         ) : <Txt tone="muted">{t.models.noneInstalled}</Txt>}
-        <Button variant="secondary" icon={FolderInput} label={importing ? t.models.importing : t.models.import} loading={importing} disabled={!localModels} onPress={() => void pickFile()} />
+        <Button variant="secondary" icon={FolderInput} label={importing ? t.models.importing : t.models.import} loading={importing} disabled={!localModels} onPress={() => void addFile()} />
       </Section>
 
       <Section title={t.models.recommended}>

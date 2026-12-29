@@ -1,4 +1,3 @@
-import { File } from 'expo-file-system';
 import { useState } from 'react';
 import { Switch, View } from 'react-native';
 import { BottomSheet } from '@/components/BottomSheet';
@@ -12,7 +11,7 @@ import { Txt } from '@/components/Txt';
 import { fill, useLocale, useT } from '@/i18n';
 import { searchBase, type Line } from '@/services/bases-db';
 import { decodeText, ImportError, MAX_BYTES, parseTable, screen, termsOf, type Refusal, type Screened } from '@/services/bases-import';
-import { withExternalActivity } from '@/services/external-activity';
+import { pickFile } from '@/services/pick-file';
 import { describeLine, useBases, type Base } from '@/store/bases';
 import { toast } from '@/store/toast';
 import { useTheme } from '@/theme/ThemeProvider';
@@ -36,15 +35,16 @@ export default function BasesScreen() {
     setRefused(null);
     let name = '';
     try {
-      const picked = await withExternalActivity(() => File.pickFileAsync({ mimeTypes: ['*/*'] }));
-      if (picked.canceled) return;
-      const file = picked.result;
+      const file = await pickFile();
+      if (!file) return;
       name = file.name;
       setReading(true);
       await breathe();
-      if ((file.size ?? 0) > MAX_BYTES) throw new ImportError('TOO_BIG');
+      if (file.size > MAX_BYTES) throw new ImportError('TOO_BIG');
       if (/\.(?:xlsx?|ods|pdf|docx?|zip|rar|7z|gz|db|sqlite)$/i.test(name)) throw new ImportError('FORMAT');
-      const data = screen(parseTable(name, decodeText(await file.bytes())));
+      const bytes = await file.bytes();
+      if (bytes.length > MAX_BYTES) throw new ImportError('TOO_BIG');
+      const data = screen(parseTable(name, decodeText(bytes)));
       setDraft({ name: name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').slice(0, 60), data });
     } catch (e) {
       if (e instanceof ImportError) setRefused({ file: name, reason: e.reason });
